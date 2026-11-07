@@ -1,0 +1,3 @@
+{
+  "CadenaConexion": "Server=localhost;Port=3306;Database=farmacia_utc;Uid=root;Pwd=TU_CONTRASENA;"
+}

@@ -1,0 +1,24 @@
+# Visual Studio / .NET
+.vs/
+bin/
+obj/
+*.user
+*.suo
+*.userprefs
+*.rsuser
+
+# Resultados de pruebas
+TestResults/
+*.trx
+coverage*.xml
+
+# Rider / VS Code
+.idea/
+.vscode/
+
+# Sistema operativo
+Thumbs.db
+.DS_Store
+
+# Configuración local: contiene la contraseña de MySQL de cada persona
+conexion.local.json
