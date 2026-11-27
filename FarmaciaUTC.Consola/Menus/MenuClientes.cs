@@ -1,5 +1,7 @@
 using FarmaciaUTC.Consola.Utilidades;
+using FarmaciaUTC.Datos;
 using FarmaciaUTC.Entidades;
+using FarmaciaUTC.Entidades.Excepciones;
 using FarmaciaUTC.Negocio.Servicios;
 using FarmaciaUTC.Entidades.Utilidades;
 
@@ -38,9 +40,19 @@ internal class MenuClientes
                     case 4: Eliminar(); break;
                 }
             }
-            catch (Exception ex) when (ex is ArgumentException or InvalidOperationException)
+            catch (Exception ex) when (ex is ValidacionException or StockInsuficienteException or MedicamentoVencidoException or RecetaRequeridaException or InvalidOperationException or ArgumentException)
             {
                 Pantalla.Error(ex.Message);
+            }
+            catch (DatosException ex)
+            {
+                RegistroErrores.Registrar(ex, "MenuClientes - Opción " + opciones[opcion - 1]);
+                Pantalla.Error($"Error en base de datos: {ex.Message}");
+            }
+            catch (Exception ex)
+            {
+                RegistroErrores.Registrar(ex, "MenuClientes - Opción " + opciones[opcion - 1]);
+                Pantalla.Error("Ocurrió un error inesperado. Se registró el detalle en el log.");
             }
 
             Pantalla.Pausa();

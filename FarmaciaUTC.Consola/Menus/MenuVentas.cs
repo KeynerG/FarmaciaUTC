@@ -1,5 +1,7 @@
 using FarmaciaUTC.Consola.Utilidades;
+using FarmaciaUTC.Datos;
 using FarmaciaUTC.Entidades;
+using FarmaciaUTC.Entidades.Excepciones;
 using FarmaciaUTC.Negocio.Facturacion;
 using FarmaciaUTC.Negocio.Servicios;
 using FarmaciaUTC.Entidades.Utilidades;
@@ -43,9 +45,19 @@ internal class MenuVentas
                     case 4: Anular(); break;
                 }
             }
-            catch (Exception ex) when (ex is ArgumentException or InvalidOperationException)
+            catch (Exception ex) when (ex is ValidacionException or StockInsuficienteException or MedicamentoVencidoException or RecetaRequeridaException or InvalidOperationException or ArgumentException)
             {
                 Pantalla.Error(ex.Message);
+            }
+            catch (DatosException ex)
+            {
+                RegistroErrores.Registrar(ex, "MenuVentas - Opción " + opciones[opcion - 1]);
+                Pantalla.Error($"Error en base de datos: {ex.Message}");
+            }
+            catch (Exception ex)
+            {
+                RegistroErrores.Registrar(ex, "MenuVentas - Opción " + opciones[opcion - 1]);
+                Pantalla.Error("Ocurrió un error inesperado. Se registró el detalle en el log.");
             }
 
             Pantalla.Pausa();
@@ -152,7 +164,7 @@ internal class MenuVentas
             {
                 venta.AgregarProducto(producto, cantidad);
             }
-            catch (InvalidOperationException ex)
+            catch (Exception ex) when (ex is MedicamentoVencidoException or StockInsuficienteException or InvalidOperationException)
             {
                 Pantalla.Error(ex.Message); // Por ejemplo, un medicamento vencido.
                 continue;

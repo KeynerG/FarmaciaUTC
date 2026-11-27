@@ -1,4 +1,5 @@
 using FarmaciaUTC.Entidades;
+using FarmaciaUTC.Entidades.Excepciones;
 using FarmaciaUTC.Datos.Repositorios;
 
 namespace FarmaciaUTC.Negocio.Servicios;
@@ -24,7 +25,7 @@ public class ServicioClientes
 
     /// <summary>Valida y registra un cliente nuevo.</summary>
     /// <returns>El cliente registrado, con su Id.</returns>
-    /// <exception cref="ArgumentException">Si los datos no son válidos.</exception>
+    /// <exception cref="ValidacionException">Si los datos no son válidos.</exception>
     /// <exception cref="InvalidOperationException">Si la cédula ya está registrada.</exception>
     public Cliente Agregar(Cliente cliente)
     {
@@ -37,7 +38,7 @@ public class ServicioClientes
     }
 
     /// <summary>Valida y actualiza un cliente existente.</summary>
-    /// <exception cref="ArgumentException">Si los datos no son válidos.</exception>
+    /// <exception cref="ValidacionException">Si los datos no son válidos.</exception>
     /// <exception cref="InvalidOperationException">Si el cliente no existe o la cédula ya pertenece a otro cliente.</exception>
     public void Actualizar(Cliente cliente)
     {

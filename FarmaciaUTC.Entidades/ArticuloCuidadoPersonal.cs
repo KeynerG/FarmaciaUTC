@@ -20,4 +20,18 @@ public class ArticuloCuidadoPersonal : Producto
 
     /// <inheritdoc />
     public override string Tipo => "Cuidado personal";
+
+    /// <inheritdoc />
+    public override IReadOnlyList<string> ObtenerErrores()
+    {
+        var errores = base.ObtenerErrores().ToList();
+
+        if (Marca is not null && Marca.Length > 100)
+            errores.Add("La marca no puede superar los 100 caracteres.");
+
+        if (Categoria is not null && Categoria.Length > 100)
+            errores.Add("La categoría no puede superar los 100 caracteres.");
+
+        return errores;
+    }
 }

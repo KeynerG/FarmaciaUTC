@@ -52,6 +52,18 @@ public class Medicamento : Producto
 
         if (string.IsNullOrWhiteSpace(PrincipioActivo))
             errores.Add("El principio activo es obligatorio.");
+        else if (PrincipioActivo.Length > 100)
+            errores.Add("El principio activo no puede superar los 100 caracteres.");
+
+        if (Concentracion is not null && Concentracion.Length > 50)
+            errores.Add("La concentración no puede superar los 50 caracteres.");
+
+        if (Presentacion is not null && Presentacion.Length > 100)
+            errores.Add("La presentación no puede superar los 100 caracteres.");
+
+        if (Laboratorio is not null && Laboratorio.Length > 100)
+            errores.Add("El laboratorio no puede superar los 100 caracteres.");
+
         if (FechaVencimiento == default)
             errores.Add("La fecha de vencimiento es obligatoria.");
         if (!Enum.IsDefined(Condicion))

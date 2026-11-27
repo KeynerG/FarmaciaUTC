@@ -1,4 +1,5 @@
 using FarmaciaUTC.Entidades;
+using FarmaciaUTC.Entidades.Excepciones;
 
 namespace FarmaciaUTC.Tests;
 
@@ -74,8 +75,56 @@ public class ProductoTests
     {
         var producto = Escenario.NuevoArticulo(stock: 2);
 
-        Assert.ThrowsException<InvalidOperationException>(() => producto.DescontarStock(5));
+        Assert.ThrowsException<StockInsuficienteException>(() => producto.DescontarStock(5));
         Assert.AreEqual(2, producto.Stock);
+    }
+
+    [TestMethod]
+    public void ProductoConCamposExcedidos_EsDetectadoPorObtenerErrores()
+    {
+        var producto = new Medicamento
+        {
+            Codigo = new string('A', 21),
+            Nombre = new string('N', 101),
+            Descripcion = new string('D', 256),
+            PrincipioActivo = new string('P', 101),
+            Concentracion = new string('C', 51),
+            Presentacion = new string('T', 101),
+            Laboratorio = new string('L', 101),
+            Precio = 10_000_000_000m,
+            Stock = 5,
+            FechaVencimiento = DateTime.Today.AddDays(30)
+        };
+
+        var errores = producto.ObtenerErrores();
+        Assert.IsTrue(errores.Any(e => e.Contains("código")));
+        Assert.IsTrue(errores.Any(e => e.Contains("nombre")));
+        Assert.IsTrue(errores.Any(e => e.Contains("descripción")));
+        Assert.IsTrue(errores.Any(e => e.Contains("principio activo")));
+        Assert.IsTrue(errores.Any(e => e.Contains("concentración")));
+        Assert.IsTrue(errores.Any(e => e.Contains("presentación")));
+        Assert.IsTrue(errores.Any(e => e.Contains("laboratorio")));
+        Assert.IsTrue(errores.Any(e => e.Contains("precio")));
+        Assert.IsFalse(producto.EsValida);
+        Assert.ThrowsException<ValidacionException>(() => producto.AsegurarValida());
+    }
+
+    [TestMethod]
+    public void ArticuloConMarcaYCategoriaLargas_EsDetectado()
+    {
+        var articulo = new ArticuloCuidadoPersonal
+        {
+            Codigo = "A001",
+            Nombre = "Jabón",
+            Precio = 1000m,
+            Stock = 5,
+            Marca = new string('M', 101),
+            Categoria = new string('C', 101)
+        };
+
+        var errores = articulo.ObtenerErrores();
+        Assert.IsTrue(errores.Any(e => e.Contains("marca")));
+        Assert.IsTrue(errores.Any(e => e.Contains("categoría")));
     }
 }
 
@@ -118,6 +167,26 @@ public class ClienteTests
 
         Assert.IsFalse(cliente.EsValida);
     }
+
+    [TestMethod]
+    public void ClienteConCamposExcedidos_TieneErrores()
+    {
+        var cliente = new Cliente
+        {
+            Cedula = "1-1234-0567-99999999999",
+            Nombre = new string('N', 101),
+            Telefono = "+506 8888-9999-00000",
+            Correo = new string('c', 95) + "@correo.com" // > 100 caracteres
+        };
+
+        var errores = cliente.ObtenerErrores();
+        Assert.IsTrue(errores.Any(e => e.Contains("nombre")));
+        Assert.IsTrue(errores.Any(e => e.Contains("cédula")));
+        Assert.IsTrue(errores.Any(e => e.Contains("teléfono")));
+        Assert.IsTrue(errores.Any(e => e.Contains("correo")));
+        Assert.IsFalse(cliente.EsValida);
+        Assert.ThrowsException<ValidacionException>(() => cliente.AsegurarValida());
+    }
 }
 
 [TestClass]
@@ -138,6 +207,24 @@ public class RecetaTests
         var receta = Escenario.NuevaReceta(diasDesdeEmision: -1); // emitida mañana
 
         Assert.IsFalse(receta.EstaVigente(DateTime.Today));
+    }
+
+    [TestMethod]
+    public void RecetaConCamposExcedidos_TieneErrores()
+    {
+        var receta = new Receta
+        {
+            Numero = new string('R', 31),
+            NombreMedico = new string('M', 101),
+            CodigoMedico = new string('C', 31)
+        };
+
+        var errores = receta.ObtenerErrores();
+        Assert.IsTrue(errores.Any(e => e.Contains("número")));
+        Assert.IsTrue(errores.Any(e => e.Contains("médico")));
+        Assert.IsTrue(errores.Any(e => e.Contains("código")));
+        Assert.IsFalse(receta.EsValida);
+        Assert.ThrowsException<ValidacionException>(() => receta.AsegurarValida());
     }
 }
 
@@ -201,7 +288,7 @@ public class VentaTests
         var vencido = Escenario.NuevoMedicamento(diasParaVencer: -5);
         vencido.Id = 1;
 
-        Assert.ThrowsException<InvalidOperationException>(() => NuevaVenta().AgregarProducto(vencido, 1));
+        Assert.ThrowsException<MedicamentoVencidoException>(() => NuevaVenta().AgregarProducto(vencido, 1));
     }
 
     [TestMethod]

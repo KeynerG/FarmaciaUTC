@@ -21,6 +21,8 @@ public class Cliente : Persona
 
         if (!Validaciones.EsCedulaValida(Cedula))
             errores.Add("La cédula no es válida (de 9 a 12 dígitos).");
+        else if (Cedula.Length > 20)
+            errores.Add("La cédula no puede superar los 20 caracteres.");
 
         return errores;
     }

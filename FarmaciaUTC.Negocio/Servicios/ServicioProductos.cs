@@ -1,4 +1,5 @@
 using FarmaciaUTC.Entidades;
+using FarmaciaUTC.Entidades.Excepciones;
 using FarmaciaUTC.Datos.Repositorios;
 
 namespace FarmaciaUTC.Negocio.Servicios;
@@ -28,7 +29,7 @@ public class ServicioProductos
     /// <summary>Valida y registra un producto nuevo.</summary>
     /// <param name="producto">Producto a registrar.</param>
     /// <returns>El producto registrado, con su Id.</returns>
-    /// <exception cref="ArgumentException">Si los datos no son válidos.</exception>
+    /// <exception cref="ValidacionException">Si los datos no son válidos.</exception>
     /// <exception cref="InvalidOperationException">Si el código ya existe.</exception>
     public T Agregar<T>(T producto) where T : Producto
     {
@@ -46,7 +47,7 @@ public class ServicioProductos
 
     /// <summary>Valida y actualiza un producto existente.</summary>
     /// <param name="producto">Producto con los datos nuevos (mismo Id y mismo tipo).</param>
-    /// <exception cref="ArgumentException">Si los datos no son válidos.</exception>
+    /// <exception cref="ValidacionException">Si los datos no son válidos.</exception>
     /// <exception cref="InvalidOperationException">Si el producto no existe, cambia de tipo o el código está repetido.</exception>
     public void Actualizar(Producto producto)
     {

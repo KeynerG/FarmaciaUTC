@@ -1,4 +1,5 @@
 using FarmaciaUTC.Entidades;
+using FarmaciaUTC.Entidades.Excepciones;
 using FarmaciaUTC.Negocio.Facturacion;
 
 namespace FarmaciaUTC.Tests;
@@ -29,11 +30,11 @@ public class ServicioProductosTests
     }
 
     [TestMethod]
-    public void Agregar_ProductoInvalido_LanzaArgumentException()
+    public void Agregar_ProductoInvalido_LanzaValidacionException()
     {
         var escenario = new Escenario();
 
-        Assert.ThrowsException<ArgumentException>(
+        Assert.ThrowsException<ValidacionException>(
             () => escenario.Productos.Agregar(Escenario.NuevoMedicamento(precio: -5m)));
     }
 
@@ -156,7 +157,7 @@ public class ServicioVentasTests
     [TestMethod]
     public void EmitirFactura_MedicamentoBajoRecetaSinReceta_LanzaExcepcion()
     {
-        Assert.ThrowsException<ArgumentException>(
+        Assert.ThrowsException<RecetaRequeridaException>(
             () => _escenario.Ventas.Emitir(new Factura(CrearVenta(_antibiotico, 1))));
 
         Assert.AreEqual(10, _antibiotico.Stock);

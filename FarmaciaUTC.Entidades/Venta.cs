@@ -1,3 +1,5 @@
+using FarmaciaUTC.Entidades.Excepciones;
+
 namespace FarmaciaUTC.Entidades;
 
 /// <summary>
@@ -59,14 +61,14 @@ public class Venta : EntidadBase
     /// <param name="producto">Producto a agregar.</param>
     /// <param name="cantidad">Unidades a agregar.</param>
     /// <exception cref="ArgumentOutOfRangeException">Si la cantidad no es positiva.</exception>
-    /// <exception cref="InvalidOperationException">Si el producto no se puede vender (por ejemplo, está vencido).</exception>
+    /// <exception cref="MedicamentoVencidoException">Si el producto no se puede vender por estar vencido.</exception>
     public void AgregarProducto(Producto producto, int cantidad)
     {
         ArgumentNullException.ThrowIfNull(producto);
         if (cantidad <= 0)
             throw new ArgumentOutOfRangeException(nameof(cantidad), "La cantidad debe ser mayor que cero.");
         if (!producto.PuedeVenderse())
-            throw new InvalidOperationException($"'{producto.Nombre}' no se puede vender: está vencido.");
+            throw new MedicamentoVencidoException($"'{producto.Nombre}' no se puede vender: está vencido.");
 
         var existente = _detalles.FirstOrDefault(d => d.ProductoId == producto.Id);
         if (existente is not null)
@@ -123,5 +125,16 @@ public class Venta : EntidadBase
         }
 
         return errores;
+    }
+
+    /// <inheritdoc />
+    /// <exception cref="RecetaRequeridaException">Si la venta requiere receta médica y no se proporcionó ninguna.</exception>
+    /// <exception cref="ValidacionException">Si la venta tiene errores de validación.</exception>
+    public override void AsegurarValida()
+    {
+        if (RequiereReceta() && Receta is null)
+            throw new RecetaRequeridaException("La venta incluye medicamentos bajo receta o controlados: debe registrar la receta.");
+
+        base.AsegurarValida();
     }
 }

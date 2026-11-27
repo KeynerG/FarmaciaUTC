@@ -35,10 +35,18 @@ public class Receta : EntidadBase
 
         if (string.IsNullOrWhiteSpace(Numero))
             errores.Add("El número de receta es obligatorio.");
+        else if (Numero.Length > 30)
+            errores.Add("El número de receta no puede superar los 30 caracteres.");
+
         if (string.IsNullOrWhiteSpace(NombreMedico))
             errores.Add("El nombre del médico es obligatorio.");
+        else if (NombreMedico.Length > 100)
+            errores.Add("El nombre del médico no puede superar los 100 caracteres.");
+
         if (string.IsNullOrWhiteSpace(CodigoMedico))
             errores.Add("El código del médico es obligatorio.");
+        else if (CodigoMedico.Length > 30)
+            errores.Add("El código del médico no puede superar los 30 caracteres.");
 
         return errores;
     }
