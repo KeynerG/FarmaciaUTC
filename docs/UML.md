@@ -272,3 +272,104 @@ flowchart TB
     T --> D
     T --> E
 ```
+
+
+## 5. Diagrama de clases — DTO y Mapeadores
+
+```mermaid
+classDiagram
+    direction TB
+
+    class ProductoDto {
+        +int Id
+        +string Codigo
+        +string Nombre
+        +string Descripcion
+        +decimal Precio
+        +int Stock
+        +string Tipo
+        +decimal TasaImpuesto
+        +string PrincipioActivo
+        +string Concentracion
+        +string Presentacion
+        +string Laboratorio
+        +CondicionVenta Condicion
+        +DateTime FechaVencimiento
+        +string Marca
+        +string Categoria
+    }
+
+    class ClienteDto {
+        +int Id
+        +string Cedula
+        +string Nombre
+        +string Telefono
+        +string Correo
+        +DateTime FechaRegistro
+    }
+
+    class VentaDto {
+        +int Id
+        +DateTime Fecha
+        +int ClienteId
+        +string NombreCliente
+        +string NumeroComprobante
+        +string NumeroReceta
+        +string NombreMedico
+        +string CodigoMedico
+        +DateTime FechaEmisionReceta
+        +int DiasVigenciaReceta
+        +List~DetalleVentaDto~ Detalles
+        +decimal Subtotal
+        +decimal Impuesto
+        +decimal Total
+    }
+
+    class DetalleVentaDto {
+        +int Id
+        +int ProductoId
+        +string CodigoProducto
+        +string NombreProducto
+        +int Cantidad
+        +decimal PrecioUnitario
+        +decimal TasaImpuesto
+        +bool RequiereReceta
+        +decimal Subtotal
+        +decimal Impuesto
+        +decimal Total
+    }
+
+    class ProductoMapper {
+        +MapearADto(Producto) ProductoDto
+        +MapearDesdeDto(ProductoDto) Producto
+    }
+
+    class ClienteMapper {
+        +MapearADto(Cliente) ClienteDto
+        +MapearDesdeDto(ClienteDto) Cliente
+    }
+
+    class VentaMapper {
+        +MapearADto(Venta) VentaDto
+        +MapearDesdeDto(VentaDto) Venta
+    }
+
+    class DetalleVentaMapper {
+        +MapearADto(DetalleVenta) DetalleVentaDto
+        +MapearDesdeDto(DetalleVentaDto) DetalleVenta
+    }
+
+    VentaDto "1" *-- "0..*" DetalleVentaDto : contiene
+
+    ProductoMapper ..> ProductoDto : convierte
+    ProductoMapper ..> Producto : convierte
+
+    ClienteMapper ..> ClienteDto : convierte
+    ClienteMapper ..> Cliente : convierte
+
+    VentaMapper ..> VentaDto : convierte
+    VentaMapper ..> Venta : convierte
+
+    DetalleVentaMapper ..> DetalleVentaDto : convierte
+    DetalleVentaMapper ..> DetalleVenta : convierte
+```
