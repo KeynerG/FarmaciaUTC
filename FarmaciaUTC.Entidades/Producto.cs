@@ -1,3 +1,4 @@
+using System.Text.Json.Serialization;
 using FarmaciaUTC.Entidades.Utilidades;
 
 namespace FarmaciaUTC.Entidades;
@@ -6,6 +7,9 @@ namespace FarmaciaUTC.Entidades;
 /// Clase base abstracta de todo lo que vende la farmacia.
 /// Cada tipo de producto define su tasa de impuesto y si puede venderse.
 /// </summary>
+[JsonPolymorphic]
+[JsonDerivedType(typeof(Medicamento), nameof(Medicamento))]
+[JsonDerivedType(typeof(ArticuloCuidadoPersonal), nameof(ArticuloCuidadoPersonal))]
 public abstract class Producto : EntidadBase
 {
     /// <summary>Código único del producto (por ejemplo "M001").</summary>
@@ -24,9 +28,11 @@ public abstract class Producto : EntidadBase
     public int Stock { get; set; }
 
     /// <summary>Tasa de IVA que se aplica al producto (por ejemplo 0.13 = 13 %).</summary>
+    [JsonIgnore]
     public abstract decimal TasaImpuesto { get; }
 
     /// <summary>Nombre del tipo de producto para mostrar al usuario.</summary>
+    [JsonIgnore]
     public abstract string Tipo { get; }
 
     /// <summary>

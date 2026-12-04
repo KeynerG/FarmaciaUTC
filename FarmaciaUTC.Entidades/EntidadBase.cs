@@ -1,3 +1,5 @@
+using System.Text.Json.Serialization;
+
 namespace FarmaciaUTC.Entidades;
 
 /// <summary>
@@ -17,6 +19,7 @@ public abstract class EntidadBase
     public abstract IReadOnlyList<string> ObtenerErrores();
 
     /// <summary>Indica si la entidad no tiene errores de validación.</summary>
+    [JsonIgnore]
     public bool EsValida => ObtenerErrores().Count == 0;
 
     /// <summary>

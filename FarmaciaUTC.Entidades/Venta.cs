@@ -1,3 +1,5 @@
+using System.Text.Json.Serialization;
+
 namespace FarmaciaUTC.Entidades;
 
 /// <summary>
@@ -39,15 +41,19 @@ public class Venta : EntidadBase
     public IReadOnlyList<DetalleVenta> Detalles => _detalles;
 
     /// <summary>Suma de los subtotales de los detalles (sin impuestos).</summary>
+    [JsonIgnore]
     public decimal Subtotal => _detalles.Sum(d => d.Subtotal);
 
     /// <summary>Suma del IVA de cada línea (cada producto tiene su propia tasa).</summary>
+    [JsonIgnore]
     public decimal Impuesto => _detalles.Sum(d => d.Impuesto);
 
     /// <summary>Total a pagar (subtotal + impuesto).</summary>
+    [JsonIgnore]
     public decimal Total => Subtotal + Impuesto;
 
     /// <summary>Cantidad total de unidades vendidas.</summary>
+    [JsonIgnore]
     public int CantidadArticulos => _detalles.Sum(d => d.Cantidad);
 
     /// <summary>Indica si algún producto de la venta requiere receta.</summary>
