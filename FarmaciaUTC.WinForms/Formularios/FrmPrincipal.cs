@@ -18,9 +18,10 @@ internal sealed class FrmPrincipal : Form
         ServicioProductos productos,
         ServicioClientes clientes,
         ServicioVentas ventas,
-        ServicioConsultas consultas)
+        ServicioConsultas consultas,
+        string modo = "Memoria")
     {
-        Text = "Farmacia UTC - Sistema de Ventas";
+        Text = $"Farmacia UTC - Sistema de Ventas [{modo}]";
         ClientSize = new Size(1120, 650);
         MinimumSize = new Size(980, 580);
         Font = new Font("Segoe UI", 9F);

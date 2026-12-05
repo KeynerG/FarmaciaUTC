@@ -1,11 +1,12 @@
-﻿
-using FarmaciaUTC.Entidades;
+﻿using FarmaciaUTC.Entidades;
 using FarmaciaUTC.Negocio.Dtos;
 
 namespace FarmaciaUTC.Negocio.Mapeadores;
 
+/// <summary>Convierte entre <see cref="Producto"/> y <see cref="ProductoDto"/>.</summary>
 public static class ProductoMapper
 {
+    /// <summary>Convierte un <see cref="Producto"/> (medicamento o artículo) a su DTO.</summary>
     public static ProductoDto MapearADto(Producto producto)
     {
         var dto = new ProductoDto
@@ -19,6 +20,7 @@ public static class ProductoMapper
             Tipo = producto.Tipo,
             TasaImpuesto = producto.TasaImpuesto
         };
+
         if (producto is Medicamento medicamento)
         {
             dto.PrincipioActivo = medicamento.PrincipioActivo;
@@ -33,8 +35,11 @@ public static class ProductoMapper
             dto.Marca = articulo.Marca;
             dto.Categoria = articulo.Categoria;
         }
+
         return dto;
     }
+
+    /// <summary>Reconstruye un <see cref="Producto"/> del subtipo correspondiente desde su DTO.</summary>
     public static Producto MapearDesdeDto(ProductoDto dto)
     {
         if (dto.Tipo == "Medicamento")
@@ -55,6 +60,7 @@ public static class ProductoMapper
                 FechaVencimiento = dto.FechaVencimiento ?? throw new InvalidOperationException("El medicamento debe tener fecha de vencimiento.")
             };
         }
+
         if (dto.Tipo == "Cuidado personal")
         {
             return new ArticuloCuidadoPersonal
@@ -69,8 +75,7 @@ public static class ProductoMapper
                 Categoria = dto.Categoria!
             };
         }
+
         throw new InvalidOperationException("El tipo de producto no es válido: " + dto.Tipo);
     }
 }
-
-

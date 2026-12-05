@@ -1,3 +1,6 @@
+using FarmaciaUTC.Datos;
+using FarmaciaUTC.Entidades.Excepciones;
+
 namespace FarmaciaUTC.WinForms;
 
 /// <summary>
@@ -53,8 +56,17 @@ internal static class Ui
     public static void Info(string mensaje) =>
         MessageBox.Show(mensaje, "Farmacia UTC", MessageBoxButtons.OK, MessageBoxIcon.Information);
 
-    public static void Error(Exception ex) =>
-        MessageBox.Show(ex.Message, "Atención", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+    public static void Error(Exception ex)
+    {
+        if (ex is ValidacionException or StockInsuficienteException or MedicamentoVencidoException or InvalidOperationException or ArgumentException)
+        {
+            MessageBox.Show(ex.Message, "Atención", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            return;
+        }
+
+        RegistroErrores.Registrar(ex, "WinForms");
+        MessageBox.Show(ex.Message, "Error - Farmacia UTC", MessageBoxButtons.OK, MessageBoxIcon.Error);
+    }
 
     public static bool Confirmar(string pregunta) =>
         MessageBox.Show(pregunta, "Confirmar", MessageBoxButtons.YesNo, MessageBoxIcon.Question) == DialogResult.Yes;

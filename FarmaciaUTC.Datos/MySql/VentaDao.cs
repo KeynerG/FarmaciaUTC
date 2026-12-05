@@ -33,6 +33,11 @@ public class VentaDao : IRepositorio<Venta>
             transaccion.Commit();
             return entidad;
         }
+        catch (MySqlException ex)
+        {
+            transaccion.Rollback();
+            throw new DatosException("Error al registrar la venta en la base de datos.", ex);
+        }
         catch
         {
             transaccion.Rollback();
@@ -78,6 +83,11 @@ public class VentaDao : IRepositorio<Venta>
             transaccion.Commit();
             return venta;
         }
+        catch (MySqlException ex)
+        {
+            transaccion.Rollback();
+            throw new DatosException("Error al registrar la venta en la base de datos.", ex);
+        }
         catch
         {
             transaccion.Rollback();
@@ -120,6 +130,11 @@ public class VentaDao : IRepositorio<Venta>
             transaccion.Commit();
             return eliminada;
         }
+        catch (MySqlException ex)
+        {
+            transaccion.Rollback();
+            throw new DatosException("Error al registrar la venta en la base de datos.", ex);
+        }
         catch
         {
             transaccion.Rollback();
@@ -144,12 +159,19 @@ public class VentaDao : IRepositorio<Venta>
             WHERE numero_comprobante LIKE @patron
             """;
 
-        using var conexion = _conexion.Abrir();
-        using var comando = new MySqlCommand(sql, conexion);
-        comando.Parameters.AddWithValue("@patron", $"{prefijo.Trim()}-%");
+        try
+        {
+            using var conexion = _conexion.Abrir();
+            using var comando = new MySqlCommand(sql, conexion);
+            comando.Parameters.AddWithValue("@patron", $"{prefijo.Trim()}-%");
 
-        var resultado = comando.ExecuteScalar();
-        return resultado is null or DBNull ? 0 : Convert.ToInt32(resultado);
+            var resultado = comando.ExecuteScalar();
+            return resultado is null or DBNull ? 0 : Convert.ToInt32(resultado);
+        }
+        catch (MySqlException ex)
+        {
+            throw new DatosException("Error al consultar el consecutivo de ventas en la base de datos.", ex);
+        }
     }
 
     /// <inheritdoc />
@@ -163,21 +185,28 @@ public class VentaDao : IRepositorio<Venta>
             WHERE v.id = @id
             """;
 
-        using var conexion = _conexion.Abrir();
-        using var comando = new MySqlCommand(sql, conexion);
-        comando.Parameters.AddWithValue("@id", id);
-
-        Venta? venta;
-        using (var lector = comando.ExecuteReader())
+        try
         {
-            if (!lector.Read())
-                return null;
+            using var conexion = _conexion.Abrir();
+            using var comando = new MySqlCommand(sql, conexion);
+            comando.Parameters.AddWithValue("@id", id);
 
-            venta = MapearVenta(lector);
+            Venta? venta;
+            using (var lector = comando.ExecuteReader())
+            {
+                if (!lector.Read())
+                    return null;
+
+                venta = MapearVenta(lector);
+            }
+
+            CargarDetalles(conexion, venta);
+            return venta;
         }
-
-        CargarDetalles(conexion, venta);
-        return venta;
+        catch (MySqlException ex)
+        {
+            throw new DatosException("Error al consultar la venta en la base de datos.", ex);
+        }
     }
 
     /// <inheritdoc />
@@ -198,30 +227,37 @@ public class VentaDao : IRepositorio<Venta>
             ORDER BY venta_id, id
             """;
 
-        using var conexion = _conexion.Abrir();
-
-        var ventas = new List<Venta>();
-        using (var comandoVentas = new MySqlCommand(sqlVentas, conexion))
-        using (var lectorVentas = comandoVentas.ExecuteReader())
+        try
         {
-            while (lectorVentas.Read())
-                ventas.Add(MapearVenta(lectorVentas));
-        }
+            using var conexion = _conexion.Abrir();
 
-        if (ventas.Count == 0)
+            var ventas = new List<Venta>();
+            using (var comandoVentas = new MySqlCommand(sqlVentas, conexion))
+            using (var lectorVentas = comandoVentas.ExecuteReader())
+            {
+                while (lectorVentas.Read())
+                    ventas.Add(MapearVenta(lectorVentas));
+            }
+
+            if (ventas.Count == 0)
+                return ventas;
+
+            var porId = ventas.ToDictionary(v => v.Id);
+            using var comandoDetalles = new MySqlCommand(sqlDetalles, conexion);
+            using var lectorDetalles = comandoDetalles.ExecuteReader();
+            while (lectorDetalles.Read())
+            {
+                var ventaId = lectorDetalles.GetInt32(lectorDetalles.GetOrdinal("venta_id"));
+                if (porId.TryGetValue(ventaId, out var venta))
+                    venta.CargarDetalle(MapearDetalle(lectorDetalles));
+            }
+
             return ventas;
-
-        var porId = ventas.ToDictionary(v => v.Id);
-        using var comandoDetalles = new MySqlCommand(sqlDetalles, conexion);
-        using var lectorDetalles = comandoDetalles.ExecuteReader();
-        while (lectorDetalles.Read())
-        {
-            var ventaId = lectorDetalles.GetInt32(lectorDetalles.GetOrdinal("venta_id"));
-            if (porId.TryGetValue(ventaId, out var venta))
-                venta.CargarDetalle(MapearDetalle(lectorDetalles));
         }
-
-        return ventas;
+        catch (MySqlException ex)
+        {
+            throw new DatosException("Error al consultar las ventas en la base de datos.", ex);
+        }
     }
 
     /// <inheritdoc />
@@ -289,6 +325,11 @@ public class VentaDao : IRepositorio<Venta>
             transaccion.Commit();
             return true;
         }
+        catch (MySqlException ex)
+        {
+            transaccion.Rollback();
+            throw new DatosException("Error al registrar la venta en la base de datos.", ex);
+        }
         catch
         {
             transaccion.Rollback();
@@ -307,6 +348,11 @@ public class VentaDao : IRepositorio<Venta>
             var eliminada = EliminarEnTransaccion(id, conexion, transaccion);
             transaccion.Commit();
             return eliminada;
+        }
+        catch (MySqlException ex)
+        {
+            transaccion.Rollback();
+            throw new DatosException("Error al registrar la venta en la base de datos.", ex);
         }
         catch
         {

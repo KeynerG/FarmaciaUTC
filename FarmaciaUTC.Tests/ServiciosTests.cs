@@ -147,7 +147,7 @@ public class ServicioVentasTests
     [TestMethod]
     public void EmitirFactura_SinStock_LanzaExcepcionYNoCambiaNada()
     {
-        Assert.ThrowsException<InvalidOperationException>(
+        Assert.ThrowsException<StockInsuficienteException>(
             () => _escenario.Ventas.Emitir(new Factura(CrearVenta(_medicamento, 50))));
 
         Assert.AreEqual(10, _medicamento.Stock);
@@ -181,7 +181,7 @@ public class ServicioVentasTests
         var venta = CrearVenta(_medicamento, 1);
         _medicamento.FechaVencimiento = DateTime.Today.AddDays(-1);
 
-        Assert.ThrowsException<InvalidOperationException>(() => _escenario.Ventas.Emitir(new Factura(venta)));
+        Assert.ThrowsException<MedicamentoVencidoException>(() => _escenario.Ventas.Emitir(new Factura(venta)));
     }
 
     [TestMethod]
