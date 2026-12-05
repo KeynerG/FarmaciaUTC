@@ -40,7 +40,7 @@ internal sealed class FrmPrincipal : Form
         var btnProductos = CrearBotonMenu("Productos", 220, () => new FrmProductos(productos));
         var btnClientes = CrearBotonMenu("Clientes", 348, () => new FrmClientes(clientes));
         var btnVentas = CrearBotonMenu("Ventas", 476, () => new FrmVentas(ventas, productos, clientes));
-        var btnConsultas = CrearBotonMenu("Consultas LINQ", 604, () => new FrmConsultas(consultas), ancho: 140);
+        var btnConsultas = CrearBotonMenu("Consultas y Reportes", 604, () => new FrmConsultas(consultas, productos, clientes, ventas), ancho: 165);
         _botones = [btnProductos, btnClientes, btnVentas, btnConsultas];
 
         pnlMenu.Controls.Add(lblLogo);

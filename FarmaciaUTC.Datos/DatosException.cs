@@ -1,27 +1,12 @@
 namespace FarmaciaUTC.Datos;
 
-/// <summary>
-/// Excepción lanzada cuando ocurre un error en la capa de datos o persistencia
-/// (por ejemplo, fallo de conexión a MySQL o error al ejecutar una consulta).
-/// Permite que las capas superiores no dependan directamente del proveedor de base de datos.
-/// </summary>
+/// <summary>Excepción de la capa de datos para desacoplar errores de MySQL o archivos.</summary>
 public class DatosException : Exception
 {
-    /// <summary>Crea una nueva instancia de <see cref="DatosException"/>.</summary>
-    public DatosException()
-        : base("Ocurrió un error en la capa de datos.")
-    {
-    }
-
-    /// <summary>Crea una nueva instancia con un mensaje específico.</summary>
-    public DatosException(string mensaje)
-        : base(mensaje)
-    {
-    }
-
-    /// <summary>Crea una nueva instancia con un mensaje y una excepción interna.</summary>
-    public DatosException(string mensaje, Exception innerException)
-        : base(mensaje, innerException)
-    {
-    }
+    /// <summary>Crea una nueva instancia.</summary>
+    public DatosException() : base("Ocurrió un error en la capa de datos.") { }
+    /// <summary>Crea una nueva instancia con mensaje.</summary>
+    public DatosException(string mensaje) : base(mensaje) { }
+    /// <summary>Crea una nueva instancia con mensaje y causa interna.</summary>
+    public DatosException(string mensaje, Exception innerException) : base(mensaje, innerException) { }
 }

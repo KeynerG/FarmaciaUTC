@@ -190,7 +190,7 @@ solo la numera (proforma, útil para cotizar una receta). `Imprimir()` es un *Te
 el formato es común y cada subclase aporta título y pie de página. En la farmacia, la factura
 muestra el IVA separado por tasa (2 % y 13 %) y el número de receta cuando aplica.
 
-## 3. Repositorios y servicios
+## 3. Repositorios, Factory, DAO y Servicios
 
 ```mermaid
 classDiagram
@@ -208,59 +208,59 @@ classDiagram
         <<interface>>
         +ObtenerPorCodigo(string) Producto
     }
-    class RepositorioMemoria~T~ {
-        #Dictionary~int,T~ Datos
-    }
-    class RepositorioProductosMemoria {
-        -Dictionary~string,Producto~ _porCodigo
+    class RepositorioFactory {
+        +CrearAutomatico() ConjuntoRepositorios
+        +CrearEnMemoria() ConjuntoRepositorios
+        +CrearJson~T~(string ruta) IRepositorio~T~
     }
     class ProductoDao {
         -ConexionMySql _conexion
     }
-    class ConexionMySql {
-        +DesdeArchivo(string ruta) ConexionMySql
-        +Abrir() MySqlConnection
+    class ClienteDao {
+        -ConexionMySql _conexion
     }
-    class ServicioConsultas {
-        +MedicamentosVencidos() List~Medicamento~
-        +MedicamentosPorVencer(int dias) List~Medicamento~
-        +BuscarPorPrincipioActivo(string texto) List~Medicamento~
-        +MedicamentosConReceta() List~Medicamento~
-        +VentasConReceta() List~Venta~
-        +ImpuestoPorTasa() Dictionary~decimal,decimal~
-        +CantidadPorTipo() Dictionary~string,int~
-        +ProductosMasVendidos(int n) List~ProductoVendido~
-        +ResumenPorCliente() List~ResumenCliente~
+    class VentaDao {
+        -ConexionMySql _conexion
+        +RegistrarConStock(Venta) Venta
+        +AnularConStock(int) bool
+        +ObtenerUltimoConsecutivo(string) int
+    }
+    class RepositorioJson~T~ {
+        -string _rutaArchivo
+    }
+    class ExportadorReportes {
+        +ExportarPdf(...) void
+        +ExportarExcel(...) void
     }
 
     IRepositorio <|-- IRepositorioProductos
-    IRepositorio <|.. RepositorioMemoria
-    RepositorioMemoria <|-- RepositorioProductosMemoria
-    IRepositorioProductos <|.. RepositorioProductosMemoria
     IRepositorioProductos <|.. ProductoDao
-    ProductoDao --> ConexionMySql
-
-    ServicioProductos --> IRepositorioProductos
-    ServicioClientes --> IRepositorio
-    ServicioVentas --> IRepositorio
-    ServicioVentas --> IRepositorioProductos
-    ServicioConsultas --> IRepositorio
-    ServicioConsultas --> IRepositorioProductos
+    IRepositorio <|.. ClienteDao
+    IRepositorio <|.. VentaDao
+    IRepositorio <|.. RepositorioJson
+    RepositorioFactory ..> ProductoDao : crea
+    RepositorioFactory ..> ClienteDao : crea
+    RepositorioFactory ..> VentaDao : crea
+    RepositorioFactory ..> RepositorioJson : crea
 ```
 
 ## 4. Diagrama de capas
 
-Cada flecha indica de qué proyecto depende cada capa. En la semana 11 la consola se reemplaza por WinForms.
+Cada flecha indica de qué proyecto depende cada capa.
 
 ```mermaid
 flowchart TB
-    P[FarmaciaUTC.Consola<br/>Presentación: menús y lectura de datos]
-    N[FarmaciaUTC.Negocio<br/>Servicios · Consultas LINQ · Facturación]
-    D[FarmaciaUTC.Datos<br/>Interfaces de repositorio · Memoria · DAO MySQL]
-    E[FarmaciaUTC.Entidades<br/>Clases del dominio · Validaciones]
+    W[FarmaciaUTC.WinForms<br/>Presentación de escritorio: Formularios · DataGridView · ErrorProvider · Dashboard]
+    P[FarmaciaUTC.Consola<br/>Presentación alterna en consola]
+    N[FarmaciaUTC.Negocio<br/>Servicios · Consultas LINQ · Facturación · DTO/Mappers · Exportador PDF/Excel]
+    D[FarmaciaUTC.Datos<br/>IRepositorio · RepositorioFactory · DAO MySQL · JSON · Memoria · Log]
+    E[FarmaciaUTC.Entidades<br/>Clases del dominio · Validaciones · Excepciones]
     T[FarmaciaUTC.Tests<br/>MSTest]
-    B[(MySQL<br/>farmacia_utc)]
+    B[(MySQL 8<br/>farmacia_utc)]
 
+    W --> N
+    W --> D
+    W --> E
     P --> N
     P --> D
     P --> E

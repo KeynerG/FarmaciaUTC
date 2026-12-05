@@ -6,148 +6,67 @@ using MySql.Data.MySqlClient;
 namespace FarmaciaUTC.Datos.MySql;
 
 /// <summary>
-/// DAO de ventas en MySQL. Guarda y reconstruye la relación completa de una venta:
-/// su receta opcional (<c>recetas</c>), la cabecera (<c>ventas</c>) y sus líneas (<c>detalle_venta</c>).
+/// DAO de ventas en MySQL. Guarda y reconstruye receta, cabecera y detalles usando transacciones.
 /// </summary>
 public class VentaDao : IRepositorio<Venta>
 {
     private readonly ConexionMySql _conexion;
 
     /// <summary>Crea el DAO con la conexión indicada.</summary>
-    public VentaDao(ConexionMySql conexion)
-    {
+    public VentaDao(ConexionMySql conexion) =>
         _conexion = conexion ?? throw new ArgumentNullException(nameof(conexion));
-    }
 
     /// <inheritdoc />
     public Venta Agregar(Venta entidad)
     {
         ArgumentNullException.ThrowIfNull(entidad);
-
-        using var conexion = _conexion.Abrir();
-        using var transaccion = conexion.BeginTransaction();
-
-        try
-        {
-            AgregarEnTransaccion(entidad, conexion, transaccion);
-            transaccion.Commit();
-            return entidad;
-        }
-        catch (MySqlException ex)
-        {
-            transaccion.Rollback();
-            throw new DatosException("Error al registrar la venta en la base de datos.", ex);
-        }
-        catch
-        {
-            transaccion.Rollback();
-            throw;
-        }
+        EjecutarTransaccion("Error al registrar la venta en la base de datos.",
+            (con, tx) => InsertarVentaCompleta(entidad, con, tx));
+        return entidad;
     }
 
     /// <summary>
-    /// Registra la venta (receta, cabecera y detalles) y descuenta el stock de cada producto
-    /// dentro de una única transacción de MySQL. Si algo falla, hace <c>Rollback</c> de todo.
+    /// Descuenta el stock y registra receta, venta y detalles en una única transacción (<c>Commit</c>/<c>Rollback</c>).
     /// </summary>
-    /// <param name="venta">Venta a registrar.</param>
-    /// <returns>La venta con su Id asignado.</returns>
     public Venta RegistrarConStock(Venta venta)
     {
         ArgumentNullException.ThrowIfNull(venta);
+        const string sqlStock = "UPDATE productos SET stock = stock - @c WHERE id = @id AND stock >= @c";
 
-        const string sqlDescontarStock = """
-            UPDATE productos
-            SET stock = stock - @cantidad
-            WHERE id = @productoId AND stock >= @cantidad
-            """;
-
-        using var conexion = _conexion.Abrir();
-        using var transaccion = conexion.BeginTransaction();
-
-        try
+        EjecutarTransaccion("Error al registrar la venta con stock en la base de datos.", (con, tx) =>
         {
-            foreach (var detalle in venta.Detalles)
+            foreach (var d in venta.Detalles)
             {
-                using var comandoStock = new MySqlCommand(sqlDescontarStock, conexion, transaccion);
-                comandoStock.Parameters.AddWithValue("@cantidad", detalle.Cantidad);
-                comandoStock.Parameters.AddWithValue("@productoId", detalle.ProductoId);
-
-                if (comandoStock.ExecuteNonQuery() == 0)
-                {
-                    throw new InvalidOperationException(
-                        $"No se pudo descontar el stock del producto '{detalle.NombreProducto}' (ID {detalle.ProductoId}).");
-                }
+                using var cmd = CrearComando(sqlStock, con, tx, ("@c", d.Cantidad), ("@id", d.ProductoId));
+                if (cmd.ExecuteNonQuery() == 0)
+                    throw new InvalidOperationException($"No se pudo descontar el stock de '{d.NombreProducto}'.");
             }
-
-            AgregarEnTransaccion(venta, conexion, transaccion);
-            transaccion.Commit();
-            return venta;
-        }
-        catch (MySqlException ex)
-        {
-            transaccion.Rollback();
-            throw new DatosException("Error al registrar la venta en la base de datos.", ex);
-        }
-        catch
-        {
-            transaccion.Rollback();
-            throw;
-        }
+            InsertarVentaCompleta(venta, con, tx);
+        });
+        return venta;
     }
 
-    /// <summary>
-    /// Anula una venta (elimina detalles, cabecera y receta) y devuelve el stock de sus productos
-    /// dentro de una única transacción de MySQL.
-    /// </summary>
-    /// <param name="ventaId">Identificador de la venta a anular.</param>
-    /// <returns><c>true</c> si la venta existía y fue anulada.</returns>
+    /// <summary>Devuelve el stock y elimina la venta en una única transacción.</summary>
     public bool AnularConStock(int ventaId)
     {
-        const string sqlDevolverStock = """
-            UPDATE productos
-            SET stock = stock + @cantidad
-            WHERE id = @productoId
-            """;
-
         var venta = ObtenerPorId(ventaId);
-        if (venta is null)
-            return false;
+        if (venta is null) return false;
 
-        using var conexion = _conexion.Abrir();
-        using var transaccion = conexion.BeginTransaction();
-
-        try
+        var eliminada = false;
+        EjecutarTransaccion("Error al anular la venta en la base de datos.", (con, tx) =>
         {
-            foreach (var detalle in venta.Detalles)
+            foreach (var d in venta.Detalles)
             {
-                using var comandoStock = new MySqlCommand(sqlDevolverStock, conexion, transaccion);
-                comandoStock.Parameters.AddWithValue("@cantidad", detalle.Cantidad);
-                comandoStock.Parameters.AddWithValue("@productoId", detalle.ProductoId);
-                comandoStock.ExecuteNonQuery();
+                using var cmd = CrearComando("UPDATE productos SET stock = stock + @c WHERE id = @id", con, tx,
+                    ("@c", d.Cantidad), ("@id", d.ProductoId));
+                cmd.ExecuteNonQuery();
             }
-
-            var eliminada = EliminarEnTransaccion(ventaId, conexion, transaccion);
-            transaccion.Commit();
-            return eliminada;
-        }
-        catch (MySqlException ex)
-        {
-            transaccion.Rollback();
-            throw new DatosException("Error al registrar la venta en la base de datos.", ex);
-        }
-        catch
-        {
-            transaccion.Rollback();
-            throw;
-        }
+            eliminada = EliminarEnTransaccion(ventaId, con, tx);
+        });
+        return eliminada;
     }
 
-    /// <summary>
-    /// Obtiene el último número consecutivo registrado en la base de datos para el prefijo indicado
-    /// (por ejemplo, para <c>"F"</c> busca comprobantes con formato <c>"F-000001"</c>).
-    /// </summary>
-    /// <param name="prefijo">Prefijo del comprobante (como <c>"F"</c> o <c>"P"</c>).</param>
-    /// <returns>El mayor número usado con ese prefijo, o <c>0</c> si aún no hay ventas.</returns>
+    /// <summary>Obtiene el último número consecutivo usado en MySQL para el prefijo indicado.</summary>
     public int ObtenerUltimoConsecutivo(string prefijo)
     {
         if (string.IsNullOrWhiteSpace(prefijo))
@@ -155,22 +74,19 @@ public class VentaDao : IRepositorio<Venta>
 
         const string sql = """
             SELECT MAX(CAST(SUBSTRING_INDEX(numero_comprobante, '-', -1) AS UNSIGNED))
-            FROM ventas
-            WHERE numero_comprobante LIKE @patron
+            FROM ventas WHERE numero_comprobante LIKE @patron
             """;
 
         try
         {
-            using var conexion = _conexion.Abrir();
-            using var comando = new MySqlCommand(sql, conexion);
-            comando.Parameters.AddWithValue("@patron", $"{prefijo.Trim()}-%");
-
-            var resultado = comando.ExecuteScalar();
-            return resultado is null or DBNull ? 0 : Convert.ToInt32(resultado);
+            using var con = _conexion.Abrir();
+            using var cmd = CrearComando(sql, con, null, ("@patron", $"{prefijo.Trim()}-%"));
+            var res = cmd.ExecuteScalar();
+            return res is null or DBNull ? 0 : Convert.ToInt32(res);
         }
         catch (MySqlException ex)
         {
-            throw new DatosException("Error al consultar el consecutivo de ventas en la base de datos.", ex);
+            throw new DatosException("Error al consultar el consecutivo de ventas.", ex);
         }
     }
 
@@ -178,29 +94,26 @@ public class VentaDao : IRepositorio<Venta>
     public Venta? ObtenerPorId(int id)
     {
         const string sql = """
-            SELECT v.id, v.numero_comprobante, v.fecha, v.cliente_id, v.nombre_cliente, v.receta_id,
-                   r.numero AS receta_numero, r.nombre_medico, r.codigo_medico, r.fecha_emision
-            FROM ventas v
-            LEFT JOIN recetas r ON r.id = v.receta_id
-            WHERE v.id = @id
+            SELECT v.*, r.numero AS receta_numero, r.nombre_medico, r.codigo_medico, r.fecha_emision
+            FROM ventas v LEFT JOIN recetas r ON r.id = v.receta_id WHERE v.id = @id
             """;
 
         try
         {
-            using var conexion = _conexion.Abrir();
-            using var comando = new MySqlCommand(sql, conexion);
-            comando.Parameters.AddWithValue("@id", id);
-
+            using var con = _conexion.Abrir();
             Venta? venta;
-            using (var lector = comando.ExecuteReader())
+            using (var cmd = CrearComando(sql, con, null, ("@id", id)))
+            using (var lector = cmd.ExecuteReader())
             {
-                if (!lector.Read())
-                    return null;
-
+                if (!lector.Read()) return null;
                 venta = MapearVenta(lector);
             }
 
-            CargarDetalles(conexion, venta);
+            using var cmdDet = CrearComando("SELECT * FROM detalle_venta WHERE venta_id = @id ORDER BY id", con, null, ("@id", id));
+            using var lectorDet = cmdDet.ExecuteReader();
+            while (lectorDet.Read())
+                venta.CargarDetalle(MapearDetalle(lectorDet));
+
             return venta;
         }
         catch (MySqlException ex)
@@ -213,45 +126,28 @@ public class VentaDao : IRepositorio<Venta>
     public IReadOnlyList<Venta> ObtenerTodos()
     {
         const string sqlVentas = """
-            SELECT v.id, v.numero_comprobante, v.fecha, v.cliente_id, v.nombre_cliente, v.receta_id,
-                   r.numero AS receta_numero, r.nombre_medico, r.codigo_medico, r.fecha_emision
-            FROM ventas v
-            LEFT JOIN recetas r ON r.id = v.receta_id
-            ORDER BY v.id
-            """;
-
-        const string sqlDetalles = """
-            SELECT id, venta_id, producto_id, codigo_producto, nombre_producto,
-                   cantidad, precio_unitario, tasa_impuesto, requiere_receta
-            FROM detalle_venta
-            ORDER BY venta_id, id
+            SELECT v.*, r.numero AS receta_numero, r.nombre_medico, r.codigo_medico, r.fecha_emision
+            FROM ventas v LEFT JOIN recetas r ON r.id = v.receta_id ORDER BY v.id
             """;
 
         try
         {
-            using var conexion = _conexion.Abrir();
-
+            using var con = _conexion.Abrir();
             var ventas = new List<Venta>();
-            using (var comandoVentas = new MySqlCommand(sqlVentas, conexion))
-            using (var lectorVentas = comandoVentas.ExecuteReader())
-            {
-                while (lectorVentas.Read())
-                    ventas.Add(MapearVenta(lectorVentas));
-            }
+            using (var cmd = new MySqlCommand(sqlVentas, con))
+            using (var lector = cmd.ExecuteReader())
+                while (lector.Read()) ventas.Add(MapearVenta(lector));
 
-            if (ventas.Count == 0)
-                return ventas;
+            if (ventas.Count == 0) return ventas;
 
             var porId = ventas.ToDictionary(v => v.Id);
-            using var comandoDetalles = new MySqlCommand(sqlDetalles, conexion);
-            using var lectorDetalles = comandoDetalles.ExecuteReader();
-            while (lectorDetalles.Read())
+            using var cmdDet = new MySqlCommand("SELECT * FROM detalle_venta ORDER BY venta_id, id", con);
+            using var lectorDet = cmdDet.ExecuteReader();
+            while (lectorDet.Read())
             {
-                var ventaId = lectorDetalles.GetInt32(lectorDetalles.GetOrdinal("venta_id"));
-                if (porId.TryGetValue(ventaId, out var venta))
-                    venta.CargarDetalle(MapearDetalle(lectorDetalles));
+                if (porId.TryGetValue(lectorDet.GetInt32(lectorDet.GetOrdinal("venta_id")), out var v))
+                    v.CargarDetalle(MapearDetalle(lectorDet));
             }
-
             return ventas;
         }
         catch (MySqlException ex)
@@ -264,296 +160,175 @@ public class VentaDao : IRepositorio<Venta>
     public bool Actualizar(Venta entidad)
     {
         ArgumentNullException.ThrowIfNull(entidad);
+        var existe = false;
 
-        const string sqlActualizarVenta = """
-            UPDATE ventas
-            SET numero_comprobante = @numeroComprobante,
-                fecha = @fecha,
-                cliente_id = @clienteId,
-                nombre_cliente = @nombreCliente,
-                receta_id = @recetaId
-            WHERE id = @id
-            """;
-
-        using var conexion = _conexion.Abrir();
-        using var transaccion = conexion.BeginTransaction();
-
-        try
+        EjecutarTransaccion("Error al actualizar la venta en la base de datos.", (con, tx) =>
         {
-            if (!ExisteVenta(entidad.Id, conexion, transaccion, out var recetaAnteriorId))
-                return false;
+            if (!BuscarRecetaActual(entidad.Id, con, tx, out var recetaAnteriorId)) return;
+            existe = true;
 
-            int? nuevaRecetaId = null;
-            if (entidad.Receta is not null)
+            int? recetaId = entidad.Receta is null ? null : InsertarReceta(entidad.Receta, con, tx);
+
+            const string sql = """
+                UPDATE ventas SET numero_comprobante = @num, fecha = @fec,
+                    cliente_id = @cli, nombre_cliente = @nom, receta_id = @rec WHERE id = @id
+                """;
+            using (var cmd = CrearComando(sql, con, tx,
+                ("@num", entidad.NumeroComprobante), ("@fec", entidad.Fecha), ("@cli", entidad.ClienteId),
+                ("@nom", entidad.NombreCliente), ("@rec", recetaId), ("@id", entidad.Id)))
+                cmd.ExecuteNonQuery();
+
+            if (recetaAnteriorId.HasValue)
             {
-                if (recetaAnteriorId.HasValue)
-                {
-                    entidad.Receta.Id = recetaAnteriorId.Value;
-                    ActualizarReceta(entidad.Receta, conexion, transaccion);
-                    nuevaRecetaId = recetaAnteriorId.Value;
-                }
-                else
-                {
-                    nuevaRecetaId = InsertarReceta(entidad.Receta, conexion, transaccion);
-                }
+                using var cmdRec = CrearComando("DELETE FROM recetas WHERE id = @id", con, tx, ("@id", recetaAnteriorId.Value));
+                cmdRec.ExecuteNonQuery();
             }
 
-            using (var comandoVenta = new MySqlCommand(sqlActualizarVenta, conexion, transaccion))
-            {
-                comandoVenta.Parameters.AddWithValue("@numeroComprobante", entidad.NumeroComprobante);
-                comandoVenta.Parameters.AddWithValue("@fecha", entidad.Fecha);
-                comandoVenta.Parameters.AddWithValue("@clienteId", entidad.ClienteId);
-                comandoVenta.Parameters.AddWithValue("@nombreCliente", entidad.NombreCliente);
-                comandoVenta.Parameters.AddWithValue("@recetaId", nuevaRecetaId);
-                comandoVenta.Parameters.AddWithValue("@id", entidad.Id);
-                comandoVenta.ExecuteNonQuery();
-            }
+            using (var cmdDel = CrearComando("DELETE FROM detalle_venta WHERE venta_id = @id", con, tx, ("@id", entidad.Id)))
+                cmdDel.ExecuteNonQuery();
 
-            if (recetaAnteriorId.HasValue && nuevaRecetaId is null)
-                EliminarReceta(recetaAnteriorId.Value, conexion, transaccion);
-
-            using (var comandoBorrarDetalles = new MySqlCommand(
-                "DELETE FROM detalle_venta WHERE venta_id = @ventaId", conexion, transaccion))
-            {
-                comandoBorrarDetalles.Parameters.AddWithValue("@ventaId", entidad.Id);
-                comandoBorrarDetalles.ExecuteNonQuery();
-            }
-
-            foreach (var detalle in entidad.Detalles)
-                InsertarDetalle(entidad.Id, detalle, conexion, transaccion);
-
-            transaccion.Commit();
-            return true;
-        }
-        catch (MySqlException ex)
-        {
-            transaccion.Rollback();
-            throw new DatosException("Error al registrar la venta en la base de datos.", ex);
-        }
-        catch
-        {
-            transaccion.Rollback();
-            throw;
-        }
+            foreach (var d in entidad.Detalles)
+                InsertarDetalle(entidad.Id, d, con, tx);
+        });
+        return existe;
     }
 
     /// <inheritdoc />
     public bool Eliminar(int id)
     {
-        using var conexion = _conexion.Abrir();
-        using var transaccion = conexion.BeginTransaction();
+        var eliminada = false;
+        EjecutarTransaccion("Error al eliminar la venta en la base de datos.",
+            (con, tx) => eliminada = EliminarEnTransaccion(id, con, tx));
+        return eliminada;
+    }
 
+    private void EjecutarTransaccion(string errorMsg, Action<MySqlConnection, MySqlTransaction> accion)
+    {
+        using var con = _conexion.Abrir();
+        using var tx = con.BeginTransaction();
         try
         {
-            var eliminada = EliminarEnTransaccion(id, conexion, transaccion);
-            transaccion.Commit();
-            return eliminada;
+            accion(con, tx);
+            tx.Commit();
         }
         catch (MySqlException ex)
         {
-            transaccion.Rollback();
-            throw new DatosException("Error al registrar la venta en la base de datos.", ex);
+            tx.Rollback();
+            throw new DatosException(errorMsg, ex);
         }
         catch
         {
-            transaccion.Rollback();
+            tx.Rollback();
             throw;
         }
     }
 
-    private static void AgregarEnTransaccion(Venta entidad, MySqlConnection conexion, MySqlTransaction transaccion)
+    private static void InsertarVentaCompleta(Venta v, MySqlConnection con, MySqlTransaction tx)
     {
-        const string sqlVenta = """
+        int? recetaId = v.Receta is null ? null : InsertarReceta(v.Receta, con, tx);
+
+        const string sql = """
             INSERT INTO ventas (numero_comprobante, fecha, cliente_id, nombre_cliente, receta_id)
-            VALUES (@numeroComprobante, @fecha, @clienteId, @nombreCliente, @recetaId)
+            VALUES (@num, @fec, @cli, @nom, @rec)
             """;
-
-        int? recetaId = null;
-        if (entidad.Receta is not null)
-            recetaId = InsertarReceta(entidad.Receta, conexion, transaccion);
-
-        using (var comandoVenta = new MySqlCommand(sqlVenta, conexion, transaccion))
+        using (var cmd = CrearComando(sql, con, tx,
+            ("@num", v.NumeroComprobante), ("@fec", v.Fecha),
+            ("@cli", v.ClienteId), ("@nom", v.NombreCliente), ("@rec", recetaId)))
         {
-            comandoVenta.Parameters.AddWithValue("@numeroComprobante", entidad.NumeroComprobante);
-            comandoVenta.Parameters.AddWithValue("@fecha", entidad.Fecha);
-            comandoVenta.Parameters.AddWithValue("@clienteId", entidad.ClienteId);
-            comandoVenta.Parameters.AddWithValue("@nombreCliente", entidad.NombreCliente);
-            comandoVenta.Parameters.AddWithValue("@recetaId", recetaId);
-            comandoVenta.ExecuteNonQuery();
-
-            entidad.Id = (int)comandoVenta.LastInsertedId;
+            cmd.ExecuteNonQuery();
+            v.Id = (int)cmd.LastInsertedId;
         }
 
-        foreach (var detalle in entidad.Detalles)
-            InsertarDetalle(entidad.Id, detalle, conexion, transaccion);
+        foreach (var d in v.Detalles)
+            InsertarDetalle(v.Id, d, con, tx);
     }
 
-    private static bool EliminarEnTransaccion(int id, MySqlConnection conexion, MySqlTransaction transaccion)
+    private static bool EliminarEnTransaccion(int id, MySqlConnection con, MySqlTransaction tx)
     {
-        if (!ExisteVenta(id, conexion, transaccion, out var recetaId))
-            return false;
+        if (!BuscarRecetaActual(id, con, tx, out var recetaId)) return false;
 
-        // detalle_venta se elimina automáticamente por ON DELETE CASCADE.
-        using (var comandoVenta = new MySqlCommand("DELETE FROM ventas WHERE id = @id", conexion, transaccion))
-        {
-            comandoVenta.Parameters.AddWithValue("@id", id);
-            comandoVenta.ExecuteNonQuery();
-        }
+        using (var cmd = CrearComando("DELETE FROM ventas WHERE id = @id", con, tx, ("@id", id)))
+            cmd.ExecuteNonQuery();
 
         if (recetaId.HasValue)
-            EliminarReceta(recetaId.Value, conexion, transaccion);
-
+        {
+            using var cmdRec = CrearComando("DELETE FROM recetas WHERE id = @id", con, tx, ("@id", recetaId.Value));
+            cmdRec.ExecuteNonQuery();
+        }
         return true;
     }
 
-    private static bool ExisteVenta(
-        int id,
-        MySqlConnection conexion,
-        MySqlTransaction transaccion,
-        out int? recetaId)
+    private static bool BuscarRecetaActual(int ventaId, MySqlConnection con, MySqlTransaction tx, out int? recetaId)
     {
         recetaId = null;
-
-        using var comando = new MySqlCommand("SELECT receta_id FROM ventas WHERE id = @id", conexion, transaccion);
-        comando.Parameters.AddWithValue("@id", id);
-
-        using var lector = comando.ExecuteReader();
-        if (!lector.Read())
-            return false;
-
-        var indiceReceta = lector.GetOrdinal("receta_id");
-        if (!lector.IsDBNull(indiceReceta))
-            recetaId = lector.GetInt32(indiceReceta);
-
+        using var cmd = CrearComando("SELECT receta_id FROM ventas WHERE id = @id", con, tx, ("@id", ventaId));
+        using var lector = cmd.ExecuteReader();
+        if (!lector.Read()) return false;
+        if (!lector.IsDBNull(0)) recetaId = lector.GetInt32(0);
         return true;
     }
 
-    private static int InsertarReceta(Receta receta, MySqlConnection conexion, MySqlTransaction transaccion)
+    private static int InsertarReceta(Receta r, MySqlConnection con, MySqlTransaction tx)
     {
-        const string sqlReceta = """
-            INSERT INTO recetas (numero, nombre_medico, codigo_medico, fecha_emision)
-            VALUES (@numero, @nombreMedico, @codigoMedico, @fechaEmision)
-            """;
-
-        using var comando = new MySqlCommand(sqlReceta, conexion, transaccion);
-        comando.Parameters.AddWithValue("@numero", receta.Numero);
-        comando.Parameters.AddWithValue("@nombreMedico", receta.NombreMedico);
-        comando.Parameters.AddWithValue("@codigoMedico", receta.CodigoMedico);
-        comando.Parameters.AddWithValue("@fechaEmision", receta.FechaEmision.Date);
-        comando.ExecuteNonQuery();
-
-        receta.Id = (int)comando.LastInsertedId;
-        return receta.Id;
+        const string sql = "INSERT INTO recetas (numero, nombre_medico, codigo_medico, fecha_emision) VALUES (@n, @m, @c, @f)";
+        using var cmd = CrearComando(sql, con, tx,
+            ("@n", r.Numero), ("@m", r.NombreMedico), ("@c", r.CodigoMedico), ("@f", r.FechaEmision.Date));
+        cmd.ExecuteNonQuery();
+        return r.Id = (int)cmd.LastInsertedId;
     }
 
-    private static void ActualizarReceta(Receta receta, MySqlConnection conexion, MySqlTransaction transaccion)
-    {
-        const string sqlReceta = """
-            UPDATE recetas
-            SET numero = @numero,
-                nombre_medico = @nombreMedico,
-                codigo_medico = @codigoMedico,
-                fecha_emision = @fechaEmision
-            WHERE id = @id
-            """;
-
-        using var comando = new MySqlCommand(sqlReceta, conexion, transaccion);
-        comando.Parameters.AddWithValue("@numero", receta.Numero);
-        comando.Parameters.AddWithValue("@nombreMedico", receta.NombreMedico);
-        comando.Parameters.AddWithValue("@codigoMedico", receta.CodigoMedico);
-        comando.Parameters.AddWithValue("@fechaEmision", receta.FechaEmision.Date);
-        comando.Parameters.AddWithValue("@id", receta.Id);
-        comando.ExecuteNonQuery();
-    }
-
-    private static void EliminarReceta(int recetaId, MySqlConnection conexion, MySqlTransaction transaccion)
-    {
-        using var comando = new MySqlCommand("DELETE FROM recetas WHERE id = @id", conexion, transaccion);
-        comando.Parameters.AddWithValue("@id", recetaId);
-        comando.ExecuteNonQuery();
-    }
-
-    private static void InsertarDetalle(
-        int ventaId,
-        DetalleVenta detalle,
-        MySqlConnection conexion,
-        MySqlTransaction transaccion)
-    {
-        const string sqlDetalle = """
-            INSERT INTO detalle_venta (venta_id, producto_id, codigo_producto, nombre_producto,
-                cantidad, precio_unitario, tasa_impuesto, requiere_receta)
-            VALUES (@ventaId, @productoId, @codigoProducto, @nombreProducto,
-                @cantidad, @precioUnitario, @tasaImpuesto, @requiereReceta)
-            """;
-
-        using var comando = new MySqlCommand(sqlDetalle, conexion, transaccion);
-        comando.Parameters.AddWithValue("@ventaId", ventaId);
-        comando.Parameters.AddWithValue("@productoId", detalle.ProductoId);
-        comando.Parameters.AddWithValue("@codigoProducto", detalle.CodigoProducto);
-        comando.Parameters.AddWithValue("@nombreProducto", detalle.NombreProducto);
-        comando.Parameters.AddWithValue("@cantidad", detalle.Cantidad);
-        comando.Parameters.AddWithValue("@precioUnitario", detalle.PrecioUnitario);
-        comando.Parameters.AddWithValue("@tasaImpuesto", detalle.TasaImpuesto);
-        comando.Parameters.AddWithValue("@requiereReceta", detalle.RequiereReceta);
-        comando.ExecuteNonQuery();
-
-        detalle.Id = (int)comando.LastInsertedId;
-    }
-
-    private static void CargarDetalles(MySqlConnection conexion, Venta venta)
+    private static void InsertarDetalle(int ventaId, DetalleVenta d, MySqlConnection con, MySqlTransaction tx)
     {
         const string sql = """
-            SELECT id, venta_id, producto_id, codigo_producto, nombre_producto,
-                   cantidad, precio_unitario, tasa_impuesto, requiere_receta
-            FROM detalle_venta
-            WHERE venta_id = @ventaId
-            ORDER BY id
+            INSERT INTO detalle_venta (venta_id, producto_id, codigo_producto, nombre_producto,
+                cantidad, precio_unitario, tasa_impuesto, requiere_receta)
+            VALUES (@v, @p, @cod, @nom, @cant, @pre, @iva, @rx)
             """;
-
-        using var comando = new MySqlCommand(sql, conexion);
-        comando.Parameters.AddWithValue("@ventaId", venta.Id);
-        using var lector = comando.ExecuteReader();
-
-        while (lector.Read())
-            venta.CargarDetalle(MapearDetalle(lector));
+        using var cmd = CrearComando(sql, con, tx,
+            ("@v", ventaId), ("@p", d.ProductoId), ("@cod", d.CodigoProducto), ("@nom", d.NombreProducto),
+            ("@cant", d.Cantidad), ("@pre", d.PrecioUnitario), ("@iva", d.TasaImpuesto), ("@rx", d.RequiereReceta));
+        cmd.ExecuteNonQuery();
+        d.Id = (int)cmd.LastInsertedId;
     }
 
-    private static Venta MapearVenta(DbDataReader fila)
+    private static MySqlCommand CrearComando(string sql, MySqlConnection con, MySqlTransaction? tx, params (string Nombre, object? Valor)[] parametros)
     {
-        var venta = new Venta
-        {
-            Id = fila.GetInt32(fila.GetOrdinal("id")),
-            NumeroComprobante = fila.GetString(fila.GetOrdinal("numero_comprobante")),
-            Fecha = fila.GetDateTime(fila.GetOrdinal("fecha")),
-            ClienteId = fila.GetInt32(fila.GetOrdinal("cliente_id")),
-            NombreCliente = fila.GetString(fila.GetOrdinal("nombre_cliente"))
-        };
+        var cmd = tx is null ? new MySqlCommand(sql, con) : new MySqlCommand(sql, con, tx);
+        foreach (var (nombre, valor) in parametros)
+            cmd.Parameters.AddWithValue(nombre, valor);
+        return cmd;
+    }
 
-        var indiceReceta = fila.GetOrdinal("receta_id");
-        if (!fila.IsDBNull(indiceReceta))
+    private static Venta MapearVenta(DbDataReader f)
+    {
+        var idxReceta = f.GetOrdinal("receta_id");
+        return new Venta
         {
-            venta.Receta = new Receta
+            Id = f.GetInt32(f.GetOrdinal("id")),
+            NumeroComprobante = f.GetString(f.GetOrdinal("numero_comprobante")),
+            Fecha = f.GetDateTime(f.GetOrdinal("fecha")),
+            ClienteId = f.GetInt32(f.GetOrdinal("cliente_id")),
+            NombreCliente = f.GetString(f.GetOrdinal("nombre_cliente")),
+            Receta = f.IsDBNull(idxReceta) ? null : new Receta
             {
-                Id = fila.GetInt32(indiceReceta),
-                Numero = fila.GetString(fila.GetOrdinal("receta_numero")),
-                NombreMedico = fila.GetString(fila.GetOrdinal("nombre_medico")),
-                CodigoMedico = fila.GetString(fila.GetOrdinal("codigo_medico")),
-                FechaEmision = fila.GetDateTime(fila.GetOrdinal("fecha_emision"))
-            };
-        }
-
-        return venta;
+                Id = f.GetInt32(idxReceta),
+                Numero = f.GetString(f.GetOrdinal("receta_numero")),
+                NombreMedico = f.GetString(f.GetOrdinal("nombre_medico")),
+                CodigoMedico = f.GetString(f.GetOrdinal("codigo_medico")),
+                FechaEmision = f.GetDateTime(f.GetOrdinal("fecha_emision"))
+            }
+        };
     }
 
-    private static DetalleVenta MapearDetalle(DbDataReader fila) => new()
+    private static DetalleVenta MapearDetalle(DbDataReader f) => new()
     {
-        Id = fila.GetInt32(fila.GetOrdinal("id")),
-        ProductoId = fila.GetInt32(fila.GetOrdinal("producto_id")),
-        CodigoProducto = fila.GetString(fila.GetOrdinal("codigo_producto")),
-        NombreProducto = fila.GetString(fila.GetOrdinal("nombre_producto")),
-        Cantidad = fila.GetInt32(fila.GetOrdinal("cantidad")),
-        PrecioUnitario = fila.GetDecimal(fila.GetOrdinal("precio_unitario")),
-        TasaImpuesto = fila.GetDecimal(fila.GetOrdinal("tasa_impuesto")),
-        RequiereReceta = fila.GetBoolean(fila.GetOrdinal("requiere_receta"))
+        Id = f.GetInt32(f.GetOrdinal("id")),
+        ProductoId = f.GetInt32(f.GetOrdinal("producto_id")),
+        CodigoProducto = f.GetString(f.GetOrdinal("codigo_producto")),
+        NombreProducto = f.GetString(f.GetOrdinal("nombre_producto")),
+        Cantidad = f.GetInt32(f.GetOrdinal("cantidad")),
+        PrecioUnitario = f.GetDecimal(f.GetOrdinal("precio_unitario")),
+        TasaImpuesto = f.GetDecimal(f.GetOrdinal("tasa_impuesto")),
+        RequiereReceta = f.GetBoolean(f.GetOrdinal("requiere_receta"))
     };
 }
