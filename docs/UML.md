@@ -171,8 +171,7 @@ classDiagram
 
     class RepositorioFactory {
         <<static>>
-        +CrearAutomatico() ConjuntoRepositorios
-        +CrearEnMemoria() ConjuntoRepositorios
+        +CrearMySql(string) RepositoriosMySql
         +CrearJson~T~(string) IRepositorio~T~
     }
 
@@ -344,11 +343,9 @@ classDiagram
 ## 6. Cómo funciona toda la integración paso a paso (Guía para exponer)
 
 ### Paso A: ¿Qué pasa cuando abres el programa? (`Program.cs`)
-1. `Program.Main()` llama a **`RepositorioFactory.CrearAutomatico()`** (Patrón **Factory**).
-2. El Factory busca `conexion.local.json`:
-   - Si tiene tu contraseña de MySQL, abre una conexión de prueba y crea **`ProductoDao`**, **`ClienteDao`** y **`VentaDao`** (Patrón **DAO**).
-   - Si aún dice `TU_CONTRASENA`, crea repositorios vacíos en memoria (`RepositorioMemoria`).
-3. Como todos implementan **`IRepositorio`** (Patrón **Repositorio**), `Program` crea `ServicioProductos`, `ServicioClientes`, `ServicioVentas` y `ServicioConsultas` sin que ellos sepan qué base de datos hay detrás.
+1. `Program.Main()` llama a **`RepositorioFactory.CrearMySql()`** (Patrón **Factory**).
+2. El Factory lee `conexion.local.json`, comprueba que MySQL 8 esté activo y crea **`ProductoDao`**, **`ClienteDao`** y **`VentaDao`** (Patrón **DAO**).
+3. Como todos implementan **`IRepositorio`** (Patrón **Repositorio**), `Program` crea `ServicioProductos`, `ServicioClientes`, `ServicioVentas` y `ServicioConsultas` sin acoplar la lógica de negocio a SQL.
 4. Finalmente abre **`FrmPrincipal`**.
 
 ### Paso B: ¿Cómo viaja una venta desde la pantalla hasta MySQL?

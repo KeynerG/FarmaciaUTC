@@ -5,61 +5,45 @@ using FarmaciaUTC.Entidades;
 
 namespace FarmaciaUTC.Datos;
 
-/// <summary>
-/// Agrupa los 3 repositorios del sistema junto con el texto que indica dónde se están guardando los datos.
-/// </summary>
-public record ConjuntoRepositorios(
+/// <summary>Agrupa los 3 repositorios MySQL que necesitan los servicios.</summary>
+public record RepositoriosMySql(
     IRepositorioProductos Productos,
     IRepositorio<Cliente> Clientes,
-    IRepositorio<Venta> Ventas,
-    bool UsaMySql,
-    string DescripcionModo);
+    IRepositorio<Venta> Ventas);
 
 /// <summary>
-/// Patrón Factory: construye los repositorios de Productos, Clientes y Ventas en un solo lugar.
-/// Así los formularios y servicios no necesitan saber si trabajan contra MySQL, JSON o Memoria.
+/// Patrón Factory: construye los DAO conectados a MySQL a partir de <c>conexion.local.json</c>.
 /// </summary>
 public static class RepositorioFactory
 {
     /// <summary>
-    /// Revisa si existe <c>conexion.local.json</c> con una contraseña real.
-    /// Si existe, abre y devuelve los DAO de MySQL; si no, devuelve repositorios vacíos en memoria.
+    /// Lee <c>conexion.local.json</c>, comprueba la conexión con MySQL y devuelve los 3 DAO listos.
     /// </summary>
-    public static ConjuntoRepositorios CrearAutomatico()
+    public static RepositoriosMySql CrearMySql(string? rutaArchivo = null)
     {
-        var ruta = BuscarArchivoConexion();
+        var ruta = rutaArchivo ?? BuscarArchivoConexion();
         if (ruta is null)
-            return CrearEnMemoria();
+            throw new DatosException("No se encontró 'conexion.local.json'. Copie 'conexion.ejemplo.json' con su contraseña de MySQL.");
+
+        if (File.ReadAllText(ruta).Contains("TU_CONTRASENA"))
+            throw new DatosException("Debe cambiar 'TU_CONTRASENA' en 'conexion.local.json' por la contraseña real de su servidor MySQL.");
 
         var conexion = ConexionMySql.DesdeArchivo(ruta);
-        using (conexion.Abrir()) { } // Comprueba al inicio que MySQL esté encendido y la clave sea correcta.
+        using (conexion.Abrir()) { } // Valida al iniciar que MySQL esté activo y la clave sea correcta.
 
-        return new ConjuntoRepositorios(
+        return new RepositoriosMySql(
             new ProductoDao(conexion),
             new ClienteDao(conexion),
-            new VentaDao(conexion),
-            UsaMySql: true,
-            DescripcionModo: "Conectado a MySQL (farmacia_utc)");
+            new VentaDao(conexion));
     }
 
-    /// <summary>Crea repositorios vacíos en memoria RAM (útil para pruebas o cuando aún no se configura MySQL).</summary>
-    public static ConjuntoRepositorios CrearEnMemoria() => new(
-        new RepositorioProductosMemoria(),
-        new RepositorioMemoria<Cliente>(),
-        new RepositorioMemoria<Venta>(),
-        UsaMySql: false,
-        DescripcionModo: "Modo Memoria (configure conexion.local.json para usar MySQL)");
-
-    /// <summary>Crea un repositorio que guarda los datos en un archivo <c>.json</c>.</summary>
+    /// <summary>Crea un repositorio en archivo JSON para respaldo o serialización (Semana 7).</summary>
     public static IRepositorio<T> CrearJson<T>(string rutaArchivo) where T : EntidadBase =>
         new RepositorioJson<T>(rutaArchivo);
 
     private static string? BuscarArchivoConexion()
     {
         string[] rutas = ["conexion.local.json", Path.Combine(AppContext.BaseDirectory, @"..\..\..\..\conexion.local.json")];
-        var encontrada = rutas.FirstOrDefault(File.Exists);
-        return encontrada is not null && !File.ReadAllText(encontrada).Contains("TU_CONTRASENA")
-            ? encontrada
-            : null;
+        return rutas.FirstOrDefault(File.Exists);
     }
 }

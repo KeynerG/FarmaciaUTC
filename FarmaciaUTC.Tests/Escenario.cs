@@ -7,13 +7,13 @@ using FarmaciaUTC.Negocio.Servicios;
 namespace FarmaciaUTC.Tests;
 
 /// <summary>
-/// Arma repositorios y servicios en memoria exclusivamente para las pruebas unitarias.
+/// Arma repositorios simulados (fakes) exclusivamente para pruebas unitarias sin tocar MySQL.
 /// </summary>
 internal sealed class Escenario
 {
-    public RepositorioProductosMemoria RepoProductos { get; } = new();
-    public RepositorioMemoria<Cliente> RepoClientes { get; } = new();
-    public RepositorioMemoria<Venta> RepoVentas { get; } = new();
+    public RepoProductosFake RepoProductos { get; } = new();
+    public RepoFake<Cliente> RepoClientes { get; } = new();
+    public RepoFake<Venta> RepoVentas { get; } = new();
 
     public ServicioProductos Productos { get; }
     public ServicioClientes Clientes { get; }
@@ -88,5 +88,23 @@ internal sealed class Escenario
         var venta = new Venta(cliente) { Fecha = DateTime.Now.AddDays(-diasAtras), Receta = receta };
         foreach (var (producto, cantidad) in lineas) venta.AgregarProducto(producto, cantidad);
         Ventas.Emitir(new Factura(venta));
+    }
+
+    internal class RepoFake<T> : IRepositorio<T> where T : EntidadBase
+    {
+        protected readonly Dictionary<int, T> Datos = new();
+        private int _sig = 1;
+
+        public T Agregar(T e) { e.Id = _sig++; Datos[e.Id] = e; return e; }
+        public T? ObtenerPorId(int id) => Datos.TryGetValue(id, out var e) ? e : null;
+        public IReadOnlyList<T> ObtenerTodos() => Datos.Values.OrderBy(e => e.Id).ToList();
+        public bool Actualizar(T e) { if (!Datos.ContainsKey(e.Id)) return false; Datos[e.Id] = e; return true; }
+        public bool Eliminar(int id) => Datos.Remove(id);
+    }
+
+    internal sealed class RepoProductosFake : RepoFake<Producto>, IRepositorioProductos
+    {
+        public Producto? ObtenerPorCodigo(string codigo) =>
+            Datos.Values.FirstOrDefault(p => p.Codigo.Equals(codigo.Trim(), StringComparison.OrdinalIgnoreCase));
     }
 }
