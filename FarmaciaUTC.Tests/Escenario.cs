@@ -20,14 +20,14 @@ internal sealed class Escenario
     public ServicioVentas Ventas { get; }
     public ServicioConsultas Consultas { get; }
 
-    public Escenario(bool conDatosSemilla = false)
+    public Escenario(bool conDatosPrueba = false)
     {
         Productos = new ServicioProductos(RepoProductos);
         Clientes = new ServicioClientes(RepoClientes);
         Ventas = new ServicioVentas(RepoVentas, RepoProductos, RepoClientes);
         Consultas = new ServicioConsultas(RepoProductos, RepoClientes, RepoVentas);
 
-        if (conDatosSemilla)
+        if (conDatosPrueba)
             CargarEscenarioConsultas();
     }
 

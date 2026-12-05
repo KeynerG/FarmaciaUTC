@@ -1,5 +1,3 @@
-using System.Text.Json.Serialization;
-
 namespace FarmaciaUTC.Entidades;
 
 /// <summary>
@@ -30,11 +28,9 @@ public class Medicamento : Producto
     public DateTime FechaVencimiento { get; set; }
 
     /// <inheritdoc />
-    [JsonIgnore]
     public override decimal TasaImpuesto => TasaIvaMedicamentos;
 
     /// <inheritdoc />
-    [JsonIgnore]
     public override string Tipo => "Medicamento";
 
     /// <summary>Indica si el medicamento requiere receta para venderse.</summary>

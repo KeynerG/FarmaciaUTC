@@ -3,8 +3,7 @@ using FarmaciaUTC.Entidades.Utilidades;
 namespace FarmaciaUTC.Entidades;
 
 /// <summary>
-/// Clase base abstracta para las personas del sistema (clientes y, más adelante, usuarios).
-/// Agrupa los datos de contacto comunes y su validación.
+/// Clase base abstracta con los datos de contacto comunes de una persona y su validación.
 /// </summary>
 public abstract class Persona : EntidadBase
 {

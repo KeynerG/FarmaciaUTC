@@ -1,4 +1,3 @@
-using FarmaciaUTC.Datos.Json;
 using FarmaciaUTC.Datos.MySql;
 using FarmaciaUTC.Datos.Repositorios;
 using FarmaciaUTC.Entidades;
@@ -36,10 +35,6 @@ public static class RepositorioFactory
             new ClienteDao(conexion),
             new VentaDao(conexion));
     }
-
-    /// <summary>Crea un repositorio en archivo JSON para respaldo o serialización (Semana 7).</summary>
-    public static IRepositorio<T> CrearJson<T>(string rutaArchivo) where T : EntidadBase =>
-        new RepositorioJson<T>(rutaArchivo);
 
     private static string? BuscarArchivoConexion()
     {

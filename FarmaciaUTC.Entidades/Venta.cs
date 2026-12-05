@@ -1,4 +1,3 @@
-using System.Text.Json.Serialization;
 using FarmaciaUTC.Entidades.Excepciones;
 
 namespace FarmaciaUTC.Entidades;
@@ -11,7 +10,7 @@ public class Venta : EntidadBase
 {
     private readonly List<DetalleVenta> _detalles = new();
 
-    /// <summary>Constructor vacío (necesario para reconstruir el objeto desde archivo o base de datos).</summary>
+    /// <summary>Constructor vacío (necesario para reconstruir el objeto desde la base de datos).</summary>
     public Venta() { }
 
     /// <summary>Crea una venta para el cliente indicado.</summary>
@@ -42,19 +41,15 @@ public class Venta : EntidadBase
     public IReadOnlyList<DetalleVenta> Detalles => _detalles;
 
     /// <summary>Suma de los subtotales de los detalles (sin impuestos).</summary>
-    [JsonIgnore]
     public decimal Subtotal => _detalles.Sum(d => d.Subtotal);
 
     /// <summary>Suma del IVA de cada línea (cada producto tiene su propia tasa).</summary>
-    [JsonIgnore]
     public decimal Impuesto => _detalles.Sum(d => d.Impuesto);
 
     /// <summary>Total a pagar (subtotal + impuesto).</summary>
-    [JsonIgnore]
     public decimal Total => Subtotal + Impuesto;
 
     /// <summary>Cantidad total de unidades vendidas.</summary>
-    [JsonIgnore]
     public int CantidadArticulos => _detalles.Sum(d => d.Cantidad);
 
     /// <summary>Indica si algún producto de la venta requiere receta.</summary>
@@ -86,7 +81,7 @@ public class Venta : EntidadBase
     }
 
     /// <summary>
-    /// Agrega un detalle ya existente al reconstruir una venta desde archivo o base de datos.
+    /// Agrega un detalle ya existente al reconstruir una venta desde la base de datos.
     /// No revisa vencimiento porque el histórico se conserva aunque el producto haya vencido.
     /// Para ventas nuevas se usa <see cref="AgregarProducto"/>.
     /// </summary>

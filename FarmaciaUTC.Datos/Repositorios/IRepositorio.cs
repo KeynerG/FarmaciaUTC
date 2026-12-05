@@ -3,9 +3,7 @@ using FarmaciaUTC.Entidades;
 namespace FarmaciaUTC.Datos.Repositorios;
 
 /// <summary>
-/// Contrato genérico de acceso a datos (CRUD) para cualquier entidad.
-/// Hoy lo implementa una versión en memoria; en la semana 8 se agregará una versión MySQL
-/// sin cambiar los servicios que lo usan.
+/// Contrato genérico de acceso a datos (CRUD) que implementan los DAO de MySQL.
 /// </summary>
 /// <typeparam name="T">Tipo de entidad.</typeparam>
 public interface IRepositorio<T> where T : EntidadBase

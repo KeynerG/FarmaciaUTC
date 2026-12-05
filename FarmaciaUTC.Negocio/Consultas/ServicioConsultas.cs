@@ -4,8 +4,7 @@ using FarmaciaUTC.Datos.Repositorios;
 namespace FarmaciaUTC.Negocio.Consultas;
 
 /// <summary>
-/// Consultas LINQ sobre productos, clientes y ventas de la farmacia (semana 6).
-/// Se usan tanto la sintaxis de métodos como la sintaxis de consulta (query syntax).
+/// Consultas LINQ sobre productos, clientes y ventas de la farmacia.
 /// </summary>
 public class ServicioConsultas
 {

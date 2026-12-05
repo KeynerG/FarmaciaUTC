@@ -1,5 +1,3 @@
-using System.Text.Json.Serialization;
-
 namespace FarmaciaUTC.Entidades;
 
 /// <summary>
@@ -18,11 +16,9 @@ public class ArticuloCuidadoPersonal : Producto
     public string Categoria { get; set; } = string.Empty;
 
     /// <inheritdoc />
-    [JsonIgnore]
     public override decimal TasaImpuesto => TasaIvaGeneral;
 
     /// <inheritdoc />
-    [JsonIgnore]
     public override string Tipo => "Cuidado personal";
 
     /// <inheritdoc />

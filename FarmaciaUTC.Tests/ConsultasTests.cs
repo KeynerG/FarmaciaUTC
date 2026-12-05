@@ -1,7 +1,7 @@
 namespace FarmaciaUTC.Tests;
 
 /// <summary>
-/// Pruebas de las consultas LINQ usando los datos semilla de la farmacia.
+/// Pruebas de las consultas LINQ con datos de prueba controlados.
 /// </summary>
 [TestClass]
 public class ConsultasTests
@@ -9,7 +9,7 @@ public class ConsultasTests
     private Escenario _escenario = null!;
 
     [TestInitialize]
-    public void Inicializar() => _escenario = new Escenario(conDatosSemilla: true);
+    public void Inicializar() => _escenario = new Escenario(conDatosPrueba: true);
 
     [TestMethod]
     public void ProductosMasVendidos_ElPrimeroEsLaLoratadina()

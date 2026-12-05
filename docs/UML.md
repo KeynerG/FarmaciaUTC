@@ -12,7 +12,7 @@ La solución tiene únicamente los proyectos necesarios para el sistema final:
 flowchart TB
     W["1. FarmaciaUTC.WinForms<br/>(Capa de Presentación)<br/>FrmPrincipal · FrmProductos · FrmClientes · FrmVentas · FrmConsultas"]
     N["2. FarmaciaUTC.Negocio<br/>(Capa de Negocio)<br/>Servicios · Consultas LINQ · Facturación · DTO/Mappers · Exportador PDF/Excel"]
-    D["3. FarmaciaUTC.Datos<br/>(Capa de Datos)<br/>IRepositorio · RepositorioFactory · DAOs MySQL · RepositorioJson · RegistroErrores"]
+    D["3. FarmaciaUTC.Datos<br/>(Capa de Datos)<br/>IRepositorio · RepositorioFactory · DAOs MySQL · RegistroErrores"]
     E["4. FarmaciaUTC.Entidades<br/>(Dominio)<br/>Producto · Medicamento · ArticuloCuidadoPersonal · Cliente · Venta · Receta · Excepciones"]
     T["5. FarmaciaUTC.Tests<br/>(Pruebas MSTest)"]
     B[("Base de Datos MySQL 8<br/>farmacia_utc")]
@@ -172,7 +172,6 @@ classDiagram
     class RepositorioFactory {
         <<static>>
         +CrearMySql(string) RepositoriosMySql
-        +CrearJson~T~(string) IRepositorio~T~
     }
 
     class ConexionMySql {
@@ -199,12 +198,6 @@ classDiagram
         +ObtenerUltimoConsecutivo(string) int
     }
 
-    class RepositorioJson~T~ {
-        +Agregar(T) T
-        +Actualizar(T) bool
-        +Eliminar(int) bool
-    }
-
     class RegistroErrores {
         <<static>>
         +Registrar(Exception, string) void
@@ -214,14 +207,12 @@ classDiagram
     IRepositorioProductos <|.. ProductoDao
     IRepositorio <|.. ClienteDao
     IRepositorio <|.. VentaDao
-    IRepositorio <|.. RepositorioJson
     ProductoDao --> ConexionMySql
     ClienteDao --> ConexionMySql
     VentaDao --> ConexionMySql
     RepositorioFactory ..> ProductoDao : crea
     RepositorioFactory ..> ClienteDao : crea
     RepositorioFactory ..> VentaDao : crea
-    RepositorioFactory ..> RepositorioJson : crea
 ```
 
 ---

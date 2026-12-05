@@ -1,5 +1,3 @@
-using System.Text.Json.Serialization;
-
 namespace FarmaciaUTC.Entidades;
 
 /// <summary>
@@ -9,7 +7,7 @@ namespace FarmaciaUTC.Entidades;
 /// </summary>
 public class DetalleVenta : EntidadBase
 {
-    /// <summary>Constructor vacío (necesario para reconstruir el objeto desde archivo o base de datos).</summary>
+    /// <summary>Constructor vacío (necesario para reconstruir el objeto desde la base de datos).</summary>
     public DetalleVenta() { }
 
     /// <summary>Crea un detalle a partir de un producto y una cantidad.</summary>
@@ -53,15 +51,12 @@ public class DetalleVenta : EntidadBase
     public bool RequiereReceta { get; set; }
 
     /// <summary>Cantidad × precio unitario.</summary>
-    [JsonIgnore]
     public decimal Subtotal => Cantidad * PrecioUnitario;
 
     /// <summary>IVA de la línea, redondeado a 2 decimales.</summary>
-    [JsonIgnore]
     public decimal Impuesto => Math.Round(Subtotal * TasaImpuesto, 2, MidpointRounding.AwayFromZero);
 
     /// <summary>Subtotal + IVA.</summary>
-    [JsonIgnore]
     public decimal Total => Subtotal + Impuesto;
 
     /// <inheritdoc />
