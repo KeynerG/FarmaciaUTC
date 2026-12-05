@@ -2,7 +2,6 @@
   <Project Path="FarmaciaUTC.Entidades/FarmaciaUTC.Entidades.csproj" />
   <Project Path="FarmaciaUTC.Datos/FarmaciaUTC.Datos.csproj" />
   <Project Path="FarmaciaUTC.Negocio/FarmaciaUTC.Negocio.csproj" />
-  <Project Path="FarmaciaUTC.Consola/FarmaciaUTC.Consola.csproj" />
   <Project Path="FarmaciaUTC.WinForms/FarmaciaUTC.WinForms.csproj" />
   <Project Path="FarmaciaUTC.Tests/FarmaciaUTC.Tests.csproj" />
 </Solution>

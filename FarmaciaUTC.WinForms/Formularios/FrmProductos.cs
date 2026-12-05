@@ -6,7 +6,8 @@ using FarmaciaUTC.Negocio.Servicios;
 namespace FarmaciaUTC.WinForms.Formularios;
 
 /// <summary>
-/// CRUD gráfico de productos (medicamentos y artículos de cuidado personal).
+/// Pantalla para agregar, editar, consultar y eliminar productos.
+/// Muestra campos distintos según sea Medicamento (IVA 2 %) o Cuidado Personal (IVA 13 %).
 /// </summary>
 [DesignerCategory("Code")]
 internal sealed class FrmProductos : Form
@@ -100,6 +101,7 @@ internal sealed class FrmProductos : Form
         }).ToList();
     }
 
+    /// <summary>Al hacer clic en una fila de la tabla, carga sus datos en las cajas de la derecha para editar.</summary>
     private void Tabla_CellClick(object? sender, DataGridViewCellEventArgs e)
     {
         if (e.RowIndex < 0) return;
@@ -133,6 +135,7 @@ internal sealed class FrmProductos : Form
         }
     }
 
+    /// <summary>Revisa los campos con ErrorProvider y envía el producto al servicio para guardar o actualizar.</summary>
     private void Guardar()
     {
         _errores.Clear();

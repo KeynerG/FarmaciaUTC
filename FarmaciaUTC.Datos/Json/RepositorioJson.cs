@@ -6,10 +6,9 @@ using FarmaciaUTC.Entidades;
 namespace FarmaciaUTC.Datos.Json;
 
 /// <summary>
-/// Implementación genérica de <see cref="IRepositorio{T}"/> que persiste las entidades
-/// en un archivo JSON usando <see cref="System.Text.Json"/>.
+/// Guarda y lee cualquier entidad en un archivo <c>.json</c> usando <see cref="System.Text.Json"/>.
+/// Soporta la herencia de <see cref="Producto"/> y reconstruye los detalles de <see cref="Venta"/>.
 /// </summary>
-/// <typeparam name="T">Tipo de entidad.</typeparam>
 public class RepositorioJson<T> : IRepositorio<T> where T : EntidadBase
 {
     private readonly string _rutaArchivo;
@@ -17,218 +16,122 @@ public class RepositorioJson<T> : IRepositorio<T> where T : EntidadBase
     private readonly JsonSerializerOptions _opciones;
     private int _siguienteId = 1;
 
-    /// <summary>
-    /// Crea el repositorio sobre el archivo JSON indicado.
-    /// Si el archivo no existe, inicia vacío y se crea al guardar cambios.
-    /// </summary>
-    /// <param name="rutaArchivo">Ruta del archivo JSON.</param>
-    /// <exception cref="ArgumentException">Si la ruta está vacía.</exception>
-    /// <exception cref="InvalidOperationException">
-    /// Si el archivo existe pero tiene JSON inválido o ocurre un error de disco al leerlo.
-    /// </exception>
+    /// <summary>Crea el repositorio apuntando al archivo JSON indicado y carga sus datos si ya existe.</summary>
     public RepositorioJson(string rutaArchivo)
     {
         if (string.IsNullOrWhiteSpace(rutaArchivo))
             throw new ArgumentException("La ruta del archivo es obligatoria.", nameof(rutaArchivo));
 
         _rutaArchivo = rutaArchivo;
-        _opciones = CrearOpciones();
-        Cargar();
-    }
-
-    /// <inheritdoc />
-    /// <exception cref="InvalidOperationException">Si ocurre un error de disco al guardar el archivo.</exception>
-    public T Agregar(T entidad)
-    {
-        ArgumentNullException.ThrowIfNull(entidad);
-
-        var idOriginal = entidad.Id;
-        var siguienteIdAnterior = _siguienteId;
-
-        entidad.Id = _siguienteId++;
-        _datos.Add(entidad.Id, entidad);
-
-        try
-        {
-            Guardar();
-        }
-        catch
-        {
-            _datos.Remove(entidad.Id);
-            entidad.Id = idOriginal;
-            _siguienteId = siguienteIdAnterior;
-            throw;
-        }
-
-        return entidad;
-    }
-
-    /// <inheritdoc />
-    public T? ObtenerPorId(int id) => _datos.TryGetValue(id, out var entidad) ? entidad : null;
-
-    /// <inheritdoc />
-    public IReadOnlyList<T> ObtenerTodos() => _datos.Values.OrderBy(e => e.Id).ToList();
-
-    /// <inheritdoc />
-    /// <exception cref="InvalidOperationException">Si ocurre un error de disco al guardar el archivo.</exception>
-    public bool Actualizar(T entidad)
-    {
-        ArgumentNullException.ThrowIfNull(entidad);
-
-        if (!_datos.TryGetValue(entidad.Id, out var anterior))
-            return false;
-
-        _datos[entidad.Id] = entidad;
-
-        try
-        {
-            Guardar();
-        }
-        catch
-        {
-            _datos[entidad.Id] = anterior;
-            throw;
-        }
-
-        return true;
-    }
-
-    /// <inheritdoc />
-    /// <exception cref="InvalidOperationException">Si ocurre un error de disco al guardar el archivo.</exception>
-    public bool Eliminar(int id)
-    {
-        if (!_datos.Remove(id, out var anterior))
-            return false;
-
-        try
-        {
-            Guardar();
-        }
-        catch
-        {
-            _datos[id] = anterior;
-            throw;
-        }
-
-        return true;
-    }
-
-    private static JsonSerializerOptions CrearOpciones()
-    {
-        var opciones = new JsonSerializerOptions
+        _opciones = new JsonSerializerOptions
         {
             WriteIndented = true,
             PropertyNameCaseInsensitive = true,
-            AllowOutOfOrderMetadataProperties = true
+            AllowOutOfOrderMetadataProperties = true,
+            Converters = { new VentaJsonConverter() }
         };
-        opciones.Converters.Add(new VentaJsonConverter());
-        return opciones;
+        Cargar();
+    }
+
+    /// <summary>Asigna un Id nuevo, guarda en el archivo JSON y revierte en memoria si falla el disco.</summary>
+    public T Agregar(T entidad)
+    {
+        ArgumentNullException.ThrowIfNull(entidad);
+        var (idAnt, sigAnt) = (entidad.Id, _siguienteId);
+        entidad.Id = _siguienteId++;
+        _datos.Add(entidad.Id, entidad);
+
+        try { Guardar(); return entidad; }
+        catch { _datos.Remove(entidad.Id); entidad.Id = idAnt; _siguienteId = sigAnt; throw; }
+    }
+
+    /// <summary>Busca una entidad por su Id en los datos cargados.</summary>
+    public T? ObtenerPorId(int id) => _datos.TryGetValue(id, out var entidad) ? entidad : null;
+
+    /// <summary>Devuelve todas las entidades ordenadas por Id.</summary>
+    public IReadOnlyList<T> ObtenerTodos() => _datos.Values.OrderBy(e => e.Id).ToList();
+
+    /// <summary>Reemplaza la entidad con el mismo Id y actualiza el archivo JSON.</summary>
+    public bool Actualizar(T entidad)
+    {
+        ArgumentNullException.ThrowIfNull(entidad);
+        if (!_datos.TryGetValue(entidad.Id, out var anterior)) return false;
+
+        _datos[entidad.Id] = entidad;
+        try { Guardar(); return true; }
+        catch { _datos[entidad.Id] = anterior; throw; }
+    }
+
+    /// <summary>Quita la entidad con el Id indicado y actualiza el archivo JSON.</summary>
+    public bool Eliminar(int id)
+    {
+        if (!_datos.Remove(id, out var anterior)) return false;
+
+        try { Guardar(); return true; }
+        catch { _datos[id] = anterior; throw; }
     }
 
     private void Cargar()
     {
-        if (!File.Exists(_rutaArchivo))
-            return;
+        if (!File.Exists(_rutaArchivo)) return;
 
-        string json;
         try
         {
-            json = File.ReadAllText(_rutaArchivo);
-        }
-        catch (IOException ex)
-        {
-            throw new InvalidOperationException($"No se pudo leer el archivo '{_rutaArchivo}': {ex.Message}", ex);
-        }
-        catch (UnauthorizedAccessException ex)
-        {
-            throw new InvalidOperationException($"No se tiene permiso para leer el archivo '{_rutaArchivo}': {ex.Message}", ex);
-        }
+            var json = File.ReadAllText(_rutaArchivo);
+            var lista = JsonSerializer.Deserialize<List<T>>(json, _opciones);
+            if (lista is null) return;
 
-        List<T>? entidades;
-        try
-        {
-            entidades = JsonSerializer.Deserialize<List<T>>(json, _opciones);
+            foreach (var item in lista.Where(x => x is not null))
+            {
+                _datos[item.Id] = item;
+                if (item.Id >= _siguienteId) _siguienteId = item.Id + 1;
+            }
         }
-        catch (JsonException ex)
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException)
         {
-            throw new InvalidOperationException(
-                $"El archivo JSON '{_rutaArchivo}' está dañado o no tiene un formato válido.", ex);
-        }
-
-        if (entidades is null)
-            return;
-
-        foreach (var entidad in entidades)
-        {
-            if (entidad is null)
-                continue;
-
-            _datos[entidad.Id] = entidad;
-            if (entidad.Id >= _siguienteId)
-                _siguienteId = entidad.Id + 1;
+            throw new InvalidOperationException($"Error al leer el archivo JSON '{_rutaArchivo}': {ex.Message}", ex);
         }
     }
 
     private void Guardar()
     {
-        var entidades = _datos.Values.OrderBy(e => e.Id).ToList();
-        var json = JsonSerializer.Serialize(entidades, _opciones);
-
+        var json = JsonSerializer.Serialize(_datos.Values.OrderBy(e => e.Id).ToList(), _opciones);
         try
         {
-            var directorio = Path.GetDirectoryName(_rutaArchivo);
-            if (!string.IsNullOrWhiteSpace(directorio))
-                Directory.CreateDirectory(directorio);
-
+            var carpeta = Path.GetDirectoryName(_rutaArchivo);
+            if (!string.IsNullOrWhiteSpace(carpeta)) Directory.CreateDirectory(carpeta);
             File.WriteAllText(_rutaArchivo, json);
         }
-        catch (IOException ex)
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            throw new InvalidOperationException($"No se pudo guardar el archivo '{_rutaArchivo}': {ex.Message}", ex);
-        }
-        catch (UnauthorizedAccessException ex)
-        {
-            throw new InvalidOperationException($"No se tiene permiso para guardar el archivo '{_rutaArchivo}': {ex.Message}", ex);
+            throw new InvalidOperationException($"Error al guardar el archivo JSON '{_rutaArchivo}': {ex.Message}", ex);
         }
     }
 
-    /// <summary>
-    /// Convierte <see cref="Venta"/> desde y hacia JSON reconstruyendo <see cref="Venta.Detalles"/>
-    /// mediante <see cref="Venta.CargarDetalle(DetalleVenta)"/>, ya que la propiedad es de solo lectura.
-    /// </summary>
+    /// <summary>Convertidor auxiliar porque <c>Venta.Detalles</c> es de solo lectura y se llena con <c>CargarDetalle</c>.</summary>
     private sealed class VentaJsonConverter : JsonConverter<Venta>
     {
         public override Venta? Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options)
         {
-            var dto = JsonSerializer.Deserialize<VentaSerializada>(ref reader, options);
-            if (dto is null)
-                return null;
+            var aux = JsonSerializer.Deserialize<VentaAuxiliar>(ref reader, options);
+            if (aux is null) return null;
 
             var venta = new Venta
             {
-                Id = dto.Id,
-                Fecha = dto.Fecha,
-                ClienteId = dto.ClienteId,
-                NombreCliente = dto.NombreCliente,
-                NumeroComprobante = dto.NumeroComprobante,
-                Receta = dto.Receta
+                Id = aux.Id,
+                Fecha = aux.Fecha,
+                ClienteId = aux.ClienteId,
+                NombreCliente = aux.NombreCliente,
+                NumeroComprobante = aux.NumeroComprobante,
+                Receta = aux.Receta
             };
-
-            if (dto.Detalles is not null)
-            {
-                foreach (var detalle in dto.Detalles)
-                {
-                    if (detalle is not null)
-                        venta.CargarDetalle(detalle);
-                }
-            }
-
+            foreach (var d in aux.Detalles ?? [])
+                if (d is not null) venta.CargarDetalle(d);
             return venta;
         }
 
-        public override void Write(Utf8JsonWriter writer, Venta value, JsonSerializerOptions options)
-        {
-            var dto = new VentaSerializada
+        public override void Write(Utf8JsonWriter writer, Venta value, JsonSerializerOptions options) =>
+            JsonSerializer.Serialize(writer, new VentaAuxiliar
             {
                 Id = value.Id,
                 Fecha = value.Fecha,
@@ -237,12 +140,9 @@ public class RepositorioJson<T> : IRepositorio<T> where T : EntidadBase
                 NumeroComprobante = value.NumeroComprobante,
                 Receta = value.Receta,
                 Detalles = value.Detalles.ToList()
-            };
+            }, options);
 
-            JsonSerializer.Serialize(writer, dto, options);
-        }
-
-        private sealed class VentaSerializada
+        private sealed class VentaAuxiliar
         {
             public int Id { get; set; }
             public DateTime Fecha { get; set; }

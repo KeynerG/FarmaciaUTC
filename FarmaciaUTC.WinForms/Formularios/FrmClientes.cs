@@ -6,7 +6,8 @@ using FarmaciaUTC.Negocio.Servicios;
 namespace FarmaciaUTC.WinForms.Formularios;
 
 /// <summary>
-/// CRUD gráfico de clientes.
+/// Pantalla para registrar, editar, listar y eliminar clientes,
+/// mostrando avisos visuales con <see cref="ErrorProvider"/> si algún formato es incorrecto.
 /// </summary>
 [DesignerCategory("Code")]
 internal sealed class FrmClientes : Form

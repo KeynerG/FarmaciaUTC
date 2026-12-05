@@ -6,7 +6,7 @@ using FarmaciaUTC.Entidades;
 namespace FarmaciaUTC.Datos;
 
 /// <summary>
-/// Conjunto de repositorios creados por <see cref="RepositorioFactory"/>.
+/// Agrupa los 3 repositorios del sistema junto con el texto que indica dónde se están guardando los datos.
 /// </summary>
 public record ConjuntoRepositorios(
     IRepositorioProductos Productos,
@@ -16,14 +16,14 @@ public record ConjuntoRepositorios(
     string DescripcionModo);
 
 /// <summary>
-/// Patrón Factory: centraliza la creación de repositorios (MySQL, JSON o Memoria)
-/// para desacoplar la capa de presentación del mecanismo de persistencia.
+/// Patrón Factory: construye los repositorios de Productos, Clientes y Ventas en un solo lugar.
+/// Así los formularios y servicios no necesitan saber si trabajan contra MySQL, JSON o Memoria.
 /// </summary>
 public static class RepositorioFactory
 {
     /// <summary>
-    /// Crea los repositorios en MySQL si existe <c>conexion.local.json</c> configurado,
-    /// o en memoria en caso contrario.
+    /// Revisa si existe <c>conexion.local.json</c> con una contraseña real.
+    /// Si existe, abre y devuelve los DAO de MySQL; si no, devuelve repositorios vacíos en memoria.
     /// </summary>
     public static ConjuntoRepositorios CrearAutomatico()
     {
@@ -32,7 +32,7 @@ public static class RepositorioFactory
             return CrearEnMemoria();
 
         var conexion = ConexionMySql.DesdeArchivo(ruta);
-        using (conexion.Abrir()) { } // Verifica al inicio que el servidor responda y la clave sea válida.
+        using (conexion.Abrir()) { } // Comprueba al inicio que MySQL esté encendido y la clave sea correcta.
 
         return new ConjuntoRepositorios(
             new ProductoDao(conexion),
@@ -42,15 +42,15 @@ public static class RepositorioFactory
             DescripcionModo: "Conectado a MySQL (farmacia_utc)");
     }
 
-    /// <summary>Crea repositorios en memoria RAM.</summary>
+    /// <summary>Crea repositorios vacíos en memoria RAM (útil para pruebas o cuando aún no se configura MySQL).</summary>
     public static ConjuntoRepositorios CrearEnMemoria() => new(
         new RepositorioProductosMemoria(),
         new RepositorioMemoria<Cliente>(),
         new RepositorioMemoria<Venta>(),
         UsaMySql: false,
-        DescripcionModo: "Memoria (edite conexion.local.json para MySQL)");
+        DescripcionModo: "Modo Memoria (configure conexion.local.json para usar MySQL)");
 
-    /// <summary>Crea un repositorio persistente en archivo JSON para cualquier entidad.</summary>
+    /// <summary>Crea un repositorio que guarda los datos en un archivo <c>.json</c>.</summary>
     public static IRepositorio<T> CrearJson<T>(string rutaArchivo) where T : EntidadBase =>
         new RepositorioJson<T>(rutaArchivo);
 

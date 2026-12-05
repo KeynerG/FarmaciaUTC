@@ -5,7 +5,8 @@ using FarmaciaUTC.Negocio.Servicios;
 namespace FarmaciaUTC.WinForms.Formularios;
 
 /// <summary>
-/// Ventana principal con barra de navegación superior y panel contenedor.
+/// Ventana principal del sistema. Muestra la barra de menú superior y carga adentro
+/// la pantalla elegida (Productos, Clientes, Ventas o Consultas/Reportes).
 /// </summary>
 [DesignerCategory("Code")]
 internal sealed class FrmPrincipal : Form
@@ -58,6 +59,7 @@ internal sealed class FrmPrincipal : Form
         return btn;
     }
 
+    /// <summary>Reemplaza el formulario mostrado en el panel central y resalta el botón activo.</summary>
     private void Abrir(Form formulario, Button activo)
     {
         foreach (var btn in _botones)

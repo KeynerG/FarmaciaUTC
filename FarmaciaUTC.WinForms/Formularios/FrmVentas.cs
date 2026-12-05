@@ -7,7 +7,8 @@ using FarmaciaUTC.Negocio.Servicios;
 namespace FarmaciaUTC.WinForms.Formularios;
 
 /// <summary>
-/// Emisión de facturas/proformas (con receta médica) e historial con anulación.
+/// Pantalla de facturación: arma el carrito de productos, pide receta médica cuando aplica,
+/// emite Factura o Proforma, muestra el recibo impreso y permite anular ventas anteriores.
 /// </summary>
 [DesignerCategory("Code")]
 internal sealed class FrmVentas : Form
@@ -110,6 +111,7 @@ internal sealed class FrmVentas : Form
         RefrescarLineas();
     }
 
+    /// <summary>Valida el cliente y la receta, crea la Factura o Proforma y le pide a ServicioVentas emitirla.</summary>
     private void Emitir(bool esFactura)
     {
         _errores.Clear();

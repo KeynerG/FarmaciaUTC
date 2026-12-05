@@ -7,7 +7,8 @@ using FarmaciaUTC.Negocio.Facturacion;
 namespace FarmaciaUTC.Negocio.Servicios;
 
 /// <summary>
-/// Reglas de negocio para emitir comprobantes, registrar ventas y controlar el inventario.
+/// Coordina todo el proceso de una venta: valida cliente, vencimientos, receta y stock,
+/// asigna el número consecutivo, descuenta el inventario y guarda o anula la venta.
 /// </summary>
 public class ServicioVentas
 {
@@ -31,8 +32,8 @@ public class ServicioVentas
     public Venta? ObtenerPorId(int id) => _ventas.ObtenerPorId(id);
 
     /// <summary>
-    /// Emite un comprobante. Si <see cref="Comprobante.RegistraVenta"/> es <c>true</c>
-    /// (factura) descuenta el stock y guarda la venta; si es <c>false</c> (proforma) solo numera.
+    /// Emite una Factura o Proforma (polimorfismo):
+    /// si es Factura descuenta el stock y guarda la venta; si es Proforma solo calcula y numera.
     /// </summary>
     public Comprobante Emitir(Comprobante comprobante)
     {
@@ -67,7 +68,7 @@ public class ServicioVentas
 
             if (_ventas is VentaDao ventaDao)
             {
-                // Con MySQL se descuenta stock y se guarda la venta en una sola transacción.
+                // En MySQL se descuenta el stock y se guarda la venta en una sola transacción (todo o nada).
                 ventaDao.RegistrarConStock(venta);
                 foreach (var (producto, cantidad) in productos)
                     producto.DescontarStock(cantidad);
@@ -113,6 +114,10 @@ public class ServicioVentas
         _ventas.Eliminar(ventaId);
     }
 
+    /// <summary>
+    /// Calcula el siguiente número (por ejemplo "F-000001").
+    /// Si se usa MySQL, consulta primero el último número guardado para no repetirlo al reiniciar.
+    /// </summary>
     private string GenerarNumero(string prefijo)
     {
         if (!_consecutivos.TryGetValue(prefijo, out var actual) && _ventas is VentaDao ventaDao)
