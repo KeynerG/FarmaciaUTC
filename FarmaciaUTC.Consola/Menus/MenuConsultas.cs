@@ -1,4 +1,6 @@
 using FarmaciaUTC.Consola.Utilidades;
+using FarmaciaUTC.Datos;
+using FarmaciaUTC.Entidades.Excepciones;
 using FarmaciaUTC.Negocio.Consultas;
 using FarmaciaUTC.Entidades.Utilidades;
 
@@ -44,22 +46,39 @@ internal class MenuConsultas
                 return;
 
             Pantalla.Titulo(opciones[opcion - 1].ToUpper());
-            switch (opcion)
+            try
             {
-                case 1: MenuProductos.ImprimirTabla(_consultas.MedicamentosVencidos()); break;
-                case 2: PorVencer(); break;
-                case 3: BuscarPrincipioActivo(); break;
-                case 4: MenuProductos.ImprimirTabla(_consultas.MedicamentosConReceta()); break;
-                case 5: StockBajo(); break;
-                case 6: Buscar(); break;
-                case 7: RangoPrecio(); break;
-                case 8: MasVendidos(); break;
-                case 9: ResumenClientes(); break;
-                case 10: MenuClientes.ImprimirTabla(_consultas.ClientesSinCompras()); break;
-                case 11: MenuVentas.ImprimirTabla(_consultas.VentasConReceta()); break;
-                case 12: VentasPorMes(); break;
-                case 13: VentasEntreFechas(); break;
-                case 14: Estadisticas(); break;
+                switch (opcion)
+                {
+                    case 1: MenuProductos.ImprimirTabla(_consultas.MedicamentosVencidos()); break;
+                    case 2: PorVencer(); break;
+                    case 3: BuscarPrincipioActivo(); break;
+                    case 4: MenuProductos.ImprimirTabla(_consultas.MedicamentosConReceta()); break;
+                    case 5: StockBajo(); break;
+                    case 6: Buscar(); break;
+                    case 7: RangoPrecio(); break;
+                    case 8: MasVendidos(); break;
+                    case 9: ResumenClientes(); break;
+                    case 10: MenuClientes.ImprimirTabla(_consultas.ClientesSinCompras()); break;
+                    case 11: MenuVentas.ImprimirTabla(_consultas.VentasConReceta()); break;
+                    case 12: VentasPorMes(); break;
+                    case 13: VentasEntreFechas(); break;
+                    case 14: Estadisticas(); break;
+                }
+            }
+            catch (Exception ex) when (ex is ValidacionException or StockInsuficienteException or MedicamentoVencidoException or RecetaRequeridaException or InvalidOperationException or ArgumentException)
+            {
+                Pantalla.Error(ex.Message);
+            }
+            catch (DatosException ex)
+            {
+                RegistroErrores.Registrar(ex, "MenuConsultas - " + opciones[opcion - 1]);
+                Pantalla.Error($"Error en base de datos: {ex.Message}");
+            }
+            catch (Exception ex)
+            {
+                RegistroErrores.Registrar(ex, "MenuConsultas - " + opciones[opcion - 1]);
+                Pantalla.Error("Ocurrió un error inesperado. Se registró el detalle en el log.");
             }
 
             Pantalla.Pausa();

@@ -45,10 +45,18 @@ public class ConexionMySql
     }
 
     /// <summary>Crea y abre una conexión. Quien la pide debe cerrarla con <c>using</c>.</summary>
+    /// <exception cref="DatosException">Si ocurre un error al conectar con la base de datos MySQL.</exception>
     public MySqlConnection Abrir()
     {
-        var conexion = new MySqlConnection(_cadenaConexion);
-        conexion.Open();
-        return conexion;
+        try
+        {
+            var conexion = new MySqlConnection(_cadenaConexion);
+            conexion.Open();
+            return conexion;
+        }
+        catch (MySqlException ex)
+        {
+            throw new DatosException("No se pudo conectar a la base de datos MySQL. Verifique que el servidor esté activo.", ex);
+        }
     }
 }

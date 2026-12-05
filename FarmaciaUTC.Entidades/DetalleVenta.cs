@@ -71,10 +71,20 @@ public class DetalleVenta : EntidadBase
 
         if (ProductoId <= 0)
             errores.Add("El detalle debe tener un producto.");
+        if (string.IsNullOrWhiteSpace(CodigoProducto))
+            errores.Add("El código del producto es obligatorio.");
+        else if (CodigoProducto.Length > 20)
+            errores.Add("El código del producto no puede superar los 20 caracteres.");
+        if (string.IsNullOrWhiteSpace(NombreProducto))
+            errores.Add("El nombre del producto es obligatorio.");
+        else if (NombreProducto.Length > 100)
+            errores.Add("El nombre del producto no puede superar los 100 caracteres.");
         if (Cantidad <= 0)
             errores.Add("La cantidad debe ser mayor que cero.");
         if (PrecioUnitario <= 0)
             errores.Add("El precio unitario debe ser mayor que cero.");
+        else if (PrecioUnitario > 9999999999.99m)
+            errores.Add("El precio unitario no puede superar 9,999,999,999.99.");
         if (TasaImpuesto < 0)
             errores.Add("La tasa de impuesto no puede ser negativa.");
 

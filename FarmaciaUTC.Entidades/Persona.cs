@@ -24,10 +24,18 @@ public abstract class Persona : EntidadBase
 
         if (string.IsNullOrWhiteSpace(Nombre))
             errores.Add("El nombre es obligatorio.");
+        else if (Nombre.Length > 100)
+            errores.Add("El nombre no puede superar los 100 caracteres.");
+
         if (!Validaciones.EsTelefonoValido(Telefono))
             errores.Add("El teléfono no es válido (mínimo 8 dígitos).");
+        else if (Telefono.Length > 20)
+            errores.Add("El teléfono no puede superar los 20 caracteres.");
+
         if (!Validaciones.EsCorreoValido(Correo))
             errores.Add("El correo electrónico no es válido.");
+        else if (Correo.Length > 100)
+            errores.Add("El correo electrónico no puede superar los 100 caracteres.");
 
         return errores;
     }

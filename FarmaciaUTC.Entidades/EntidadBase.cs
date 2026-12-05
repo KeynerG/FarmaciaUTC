@@ -1,4 +1,5 @@
 using System.Text.Json.Serialization;
+using FarmaciaUTC.Entidades.Excepciones;
 
 namespace FarmaciaUTC.Entidades;
 
@@ -25,13 +26,13 @@ public abstract class EntidadBase
     /// <summary>
     /// Verifica que la entidad sea válida.
     /// </summary>
-    /// <exception cref="ArgumentException">Si la entidad tiene uno o más errores.</exception>
-    public void AsegurarValida()
+    /// <exception cref="ValidacionException">Si la entidad tiene uno o más errores.</exception>
+    public virtual void AsegurarValida()
     {
         var errores = ObtenerErrores();
         if (errores.Count > 0)
         {
-            throw new ArgumentException(string.Join(Environment.NewLine, errores));
+            throw new ValidacionException(errores);
         }
     }
 }

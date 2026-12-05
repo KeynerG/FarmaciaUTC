@@ -1,4 +1,5 @@
 using System.Text.Json.Serialization;
+using FarmaciaUTC.Entidades.Excepciones;
 using FarmaciaUTC.Entidades.Utilidades;
 
 namespace FarmaciaUTC.Entidades;
@@ -49,13 +50,13 @@ public abstract class Producto : EntidadBase
     /// <summary>Descuenta unidades del inventario.</summary>
     /// <param name="cantidad">Unidades a descontar.</param>
     /// <exception cref="ArgumentOutOfRangeException">Si la cantidad no es positiva.</exception>
-    /// <exception cref="InvalidOperationException">Si no hay stock suficiente.</exception>
+    /// <exception cref="StockInsuficienteException">Si no hay stock suficiente.</exception>
     public void DescontarStock(int cantidad)
     {
         if (cantidad <= 0)
             throw new ArgumentOutOfRangeException(nameof(cantidad), "La cantidad debe ser mayor que cero.");
         if (!HayStock(cantidad))
-            throw new InvalidOperationException($"Stock insuficiente para '{Nombre}'. Disponible: {Stock}.");
+            throw new StockInsuficienteException($"Stock insuficiente para '{Nombre}'. Disponible: {Stock}.");
 
         Stock -= cantidad;
     }
@@ -78,10 +79,22 @@ public abstract class Producto : EntidadBase
 
         if (string.IsNullOrWhiteSpace(Codigo))
             errores.Add("El código es obligatorio.");
+        else if (Codigo.Length > 20)
+            errores.Add("El código no puede superar los 20 caracteres.");
+
         if (string.IsNullOrWhiteSpace(Nombre))
             errores.Add("El nombre es obligatorio.");
+        else if (Nombre.Length > 100)
+            errores.Add("El nombre no puede superar los 100 caracteres.");
+
+        if (Descripcion is not null && Descripcion.Length > 255)
+            errores.Add("La descripción no puede superar los 255 caracteres.");
+
         if (Precio <= 0)
             errores.Add("El precio debe ser mayor que cero.");
+        else if (Precio > 9999999999.99m)
+            errores.Add("El precio no puede superar 9,999,999,999.99.");
+
         if (Stock < 0)
             errores.Add("El stock no puede ser negativo.");
 

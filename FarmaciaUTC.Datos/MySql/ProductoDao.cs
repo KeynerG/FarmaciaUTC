@@ -26,6 +26,7 @@ public class ProductoDao : IRepositorioProductos
     }
 
     /// <inheritdoc />
+    /// <exception cref="DatosException">Si ocurre un error en la base de datos.</exception>
     public Producto Agregar(Producto entidad)
     {
         ArgumentNullException.ThrowIfNull(entidad);
@@ -39,50 +40,82 @@ public class ProductoDao : IRepositorioProductos
                 @marca, @categoria)
             """;
 
-        using var conexion = _conexion.Abrir();
-        using var comando = new MySqlCommand(sql, conexion);
-        AgregarParametros(comando, entidad);
-        comando.ExecuteNonQuery();
+        try
+        {
+            using var conexion = _conexion.Abrir();
+            using var comando = new MySqlCommand(sql, conexion);
+            AgregarParametros(comando, entidad);
+            comando.ExecuteNonQuery();
 
-        entidad.Id = (int)comando.LastInsertedId;
-        return entidad;
+            entidad.Id = (int)comando.LastInsertedId;
+            return entidad;
+        }
+        catch (MySqlException ex)
+        {
+            throw new DatosException("Error al registrar el producto en la base de datos.", ex);
+        }
     }
 
     /// <inheritdoc />
+    /// <exception cref="DatosException">Si ocurre un error en la base de datos.</exception>
     public Producto? ObtenerPorId(int id)
     {
-        using var conexion = _conexion.Abrir();
-        using var comando = new MySqlCommand("SELECT * FROM productos WHERE id = @id", conexion);
-        comando.Parameters.AddWithValue("@id", id);
+        try
+        {
+            using var conexion = _conexion.Abrir();
+            using var comando = new MySqlCommand("SELECT * FROM productos WHERE id = @id", conexion);
+            comando.Parameters.AddWithValue("@id", id);
 
-        return LeerUno(comando);
+            return LeerUno(comando);
+        }
+        catch (MySqlException ex)
+        {
+            throw new DatosException("Error al consultar el producto en la base de datos.", ex);
+        }
     }
 
     /// <inheritdoc />
+    /// <exception cref="DatosException">Si ocurre un error en la base de datos.</exception>
     public Producto? ObtenerPorCodigo(string codigo)
     {
-        using var conexion = _conexion.Abrir();
-        using var comando = new MySqlCommand("SELECT * FROM productos WHERE codigo = @codigo", conexion);
-        comando.Parameters.AddWithValue("@codigo", codigo.Trim());
+        try
+        {
+            using var conexion = _conexion.Abrir();
+            using var comando = new MySqlCommand("SELECT * FROM productos WHERE codigo = @codigo", conexion);
+            comando.Parameters.AddWithValue("@codigo", codigo.Trim());
 
-        return LeerUno(comando);
+            return LeerUno(comando);
+        }
+        catch (MySqlException ex)
+        {
+            throw new DatosException("Error al consultar el producto en la base de datos.", ex);
+        }
     }
 
     /// <inheritdoc />
+    /// <exception cref="DatosException">Si ocurre un error en la base de datos.</exception>
     public IReadOnlyList<Producto> ObtenerTodos()
     {
-        using var conexion = _conexion.Abrir();
-        using var comando = new MySqlCommand("SELECT * FROM productos ORDER BY id", conexion);
-        using var lector = comando.ExecuteReader();
+        try
+        {
+            using var conexion = _conexion.Abrir();
+            using var comando = new MySqlCommand("SELECT * FROM productos ORDER BY id", conexion);
+            using var lector = comando.ExecuteReader();
 
-        var productos = new List<Producto>();
-        while (lector.Read())
-            productos.Add(Mapear(lector));
+            var productos = new List<Producto>();
+            while (lector.Read())
+                productos.Add(Mapear(lector));
 
-        return productos;
+            return productos;
+        }
+        catch (MySqlException ex)
+        {
+            throw new DatosException("Error al consultar los productos en la base de datos.", ex);
+        }
     }
 
     /// <inheritdoc />
+    /// <exception cref="DatosException">Si ocurre un error en la base de datos.</exception>
     public bool Actualizar(Producto entidad)
     {
         ArgumentNullException.ThrowIfNull(entidad);
@@ -98,33 +131,45 @@ public class ProductoDao : IRepositorioProductos
             WHERE id = @id
             """;
 
-        using var conexion = _conexion.Abrir();
-        using var comando = new MySqlCommand(sql, conexion);
-        AgregarParametros(comando, entidad);
-        comando.Parameters.AddWithValue("@id", entidad.Id);
+        try
+        {
+            using var conexion = _conexion.Abrir();
+            using var comando = new MySqlCommand(sql, conexion);
+            AgregarParametros(comando, entidad);
+            comando.Parameters.AddWithValue("@id", entidad.Id);
 
-        // Se cuenta la fila encontrada: MySQL puede devolver 0 si los datos no cambiaron.
-        if (comando.ExecuteNonQuery() > 0)
-            return true;
+            // Se cuenta la fila encontrada: MySQL puede devolver 0 si los datos no cambiaron.
+            if (comando.ExecuteNonQuery() > 0)
+                return true;
 
-        return ObtenerPorId(entidad.Id) is not null;
+            return ObtenerPorId(entidad.Id) is not null;
+        }
+        catch (MySqlException ex)
+        {
+            throw new DatosException("Error al actualizar el producto en la base de datos.", ex);
+        }
     }
 
     /// <inheritdoc />
     /// <exception cref="InvalidOperationException">Si el producto ya aparece en alguna venta.</exception>
+    /// <exception cref="DatosException">Si ocurre un error en la base de datos.</exception>
     public bool Eliminar(int id)
     {
-        using var conexion = _conexion.Abrir();
-        using var comando = new MySqlCommand("DELETE FROM productos WHERE id = @id", conexion);
-        comando.Parameters.AddWithValue("@id", id);
-
         try
         {
+            using var conexion = _conexion.Abrir();
+            using var comando = new MySqlCommand("DELETE FROM productos WHERE id = @id", conexion);
+            comando.Parameters.AddWithValue("@id", id);
+
             return comando.ExecuteNonQuery() > 0;
         }
         catch (MySqlException ex) when (ex.Number == ErrorFilaReferenciada)
         {
             throw new InvalidOperationException("No se puede eliminar el producto porque tiene ventas registradas.", ex);
+        }
+        catch (MySqlException ex)
+        {
+            throw new DatosException("Error al eliminar el producto en la base de datos.", ex);
         }
     }
 
