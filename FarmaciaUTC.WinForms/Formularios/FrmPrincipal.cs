@@ -11,7 +11,12 @@ namespace FarmaciaUTC.WinForms.Formularios;
 [DesignerCategory("Code")]
 internal sealed class FrmPrincipal : Form
 {
-    private readonly Panel _pnlContenido = new() { BackColor = Color.FromArgb(242, 246, 249), Dock = DockStyle.Fill, Padding = new Padding(14) };
+    private readonly Panel _pnlContenido = new()
+    {
+        BackColor = Color.FromArgb(242, 246, 249),
+        Dock = DockStyle.Fill,
+        Padding = new Padding(Ui.Px(14))
+    };
     private readonly Button[] _botones;
     private Form? _actual;
 
@@ -22,25 +27,38 @@ internal sealed class FrmPrincipal : Form
         ServicioConsultas consultas)
     {
         Text = "Farmacia UTC - Sistema de Ventas";
-        ClientSize = new Size(1120, 650);
-        MinimumSize = new Size(980, 580);
         Font = new Font("Segoe UI", 9F);
         StartPosition = FormStartPosition.CenterScreen;
 
-        var pnlMenu = new Panel { BackColor = Ui.Oscuro, Dock = DockStyle.Top, Height = 54 };
+        // Ajusta el tamaño inicial al DPI de Windows sin pasarse del área visible de la pantalla.
+        var area = Screen.PrimaryScreen?.WorkingArea ?? new Rectangle(0, 0, 1280, 720);
+        ClientSize = new Size(Math.Min(Ui.Px(1180), area.Width - 60), Math.Min(Ui.Px(680), area.Height - 60));
+        MinimumSize = new Size(Math.Min(Ui.Px(960), area.Width - 40), Math.Min(Ui.Px(560), area.Height - 40));
+
+        // FlowLayoutPanel evita que el logo y los botones se monten al cambiar el zoom de Windows.
+        var pnlMenu = new FlowLayoutPanel
+        {
+            BackColor = Ui.Oscuro,
+            Dock = DockStyle.Top,
+            AutoSize = true,
+            AutoSizeMode = AutoSizeMode.GrowAndShrink,
+            WrapContents = false,
+            Padding = new Padding(Ui.Px(16), Ui.Px(10), Ui.Px(16), Ui.Px(10))
+        };
         var lblLogo = new Label
         {
             Text = "✚ Farmacia UTC",
             ForeColor = Color.White,
             Font = new Font("Segoe UI", 13F, FontStyle.Bold),
             AutoSize = true,
-            Location = new Point(18, 13)
+            Anchor = AnchorStyles.None,
+            Margin = new Padding(0, 0, Ui.Px(26), 0)
         };
 
-        var btnProductos = CrearBotonMenu("Productos", 220, () => new FrmProductos(productos));
-        var btnClientes = CrearBotonMenu("Clientes", 348, () => new FrmClientes(clientes));
-        var btnVentas = CrearBotonMenu("Ventas", 476, () => new FrmVentas(ventas, productos, clientes));
-        var btnConsultas = CrearBotonMenu("Consultas y Reportes", 604, () => new FrmConsultas(consultas, productos, clientes, ventas), ancho: 165);
+        var btnProductos = CrearBotonMenu("Productos", () => new FrmProductos(productos));
+        var btnClientes = CrearBotonMenu("Clientes", () => new FrmClientes(clientes));
+        var btnVentas = CrearBotonMenu("Ventas", () => new FrmVentas(ventas, productos, clientes));
+        var btnConsultas = CrearBotonMenu("Consultas y Reportes", () => new FrmConsultas(consultas, productos, clientes, ventas));
         _botones = [btnProductos, btnClientes, btnVentas, btnConsultas];
 
         pnlMenu.Controls.Add(lblLogo);
@@ -51,9 +69,18 @@ internal sealed class FrmPrincipal : Form
         Abrir(new FrmProductos(productos), btnProductos);
     }
 
-    private Button CrearBotonMenu(string texto, int x, Func<Form> fabrica, int ancho = 120)
+    private Button CrearBotonMenu(string texto, Func<Form> fabrica)
     {
-        var btn = new Button { Text = texto, Location = new Point(x, 10), Size = new Size(ancho, 34) };
+        var btn = new Button
+        {
+            Text = texto,
+            AutoSize = true,
+            AutoSizeMode = AutoSizeMode.GrowAndShrink,
+            Padding = new Padding(Ui.Px(14), Ui.Px(5), Ui.Px(14), Ui.Px(5)),
+            MinimumSize = new Size(Ui.Px(100), Ui.Px(34)),
+            Anchor = AnchorStyles.None,
+            Margin = new Padding(0, 0, Ui.Px(8), 0)
+        };
         btn.Click += (_, _) => Abrir(fabrica(), btn);
         return btn;
     }

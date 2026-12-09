@@ -20,14 +20,14 @@ internal sealed class FrmConsultas : Form
     private readonly ServicioClientes _clientes;
     private readonly ServicioVentas _ventas;
 
-    private readonly ComboBox _cboConsulta = new() { DropDownStyle = ComboBoxStyle.DropDownList, Location = new Point(12, 16), Size = new Size(280, 23) };
-    private readonly TextBox _txt1 = new() { Location = new Point(300, 16), Size = new Size(115, 23) };
-    private readonly TextBox _txt2 = new() { Location = new Point(422, 16), Size = new Size(115, 23), Visible = false };
-    private readonly DateTimePicker _dtpDesde = new() { Format = DateTimePickerFormat.Short, Location = new Point(300, 16), Size = new Size(115, 23), Visible = false };
-    private readonly DateTimePicker _dtpHasta = new() { Format = DateTimePickerFormat.Short, Location = new Point(422, 16), Size = new Size(115, 23), Visible = false };
-    private readonly Label _lblInfo = new() { AutoSize = true, Font = new Font("Segoe UI", 9F, FontStyle.Bold), ForeColor = Ui.Oscuro, Dock = DockStyle.Top, Height = 24 };
+    private readonly ComboBox _cboConsulta = new() { DropDownStyle = ComboBoxStyle.DropDownList, Width = Ui.Px(270), Anchor = AnchorStyles.None, Margin = new Padding(0, Ui.Px(2), Ui.Px(8), Ui.Px(2)) };
+    private readonly TextBox _txt1 = new() { Width = Ui.Px(120), Anchor = AnchorStyles.None, Margin = new Padding(0, Ui.Px(2), Ui.Px(8), Ui.Px(2)) };
+    private readonly TextBox _txt2 = new() { Width = Ui.Px(120), Anchor = AnchorStyles.None, Margin = new Padding(0, Ui.Px(2), Ui.Px(8), Ui.Px(2)), Visible = false };
+    private readonly DateTimePicker _dtpDesde = new() { Format = DateTimePickerFormat.Short, Width = Ui.Px(125), Anchor = AnchorStyles.None, Margin = new Padding(0, Ui.Px(2), Ui.Px(8), Ui.Px(2)), Visible = false };
+    private readonly DateTimePicker _dtpHasta = new() { Format = DateTimePickerFormat.Short, Width = Ui.Px(125), Anchor = AnchorStyles.None, Margin = new Padding(0, Ui.Px(2), Ui.Px(8), Ui.Px(2)), Visible = false };
+    private readonly Label _lblInfo = new() { AutoSize = true, Font = new Font("Segoe UI", 9F, FontStyle.Bold), ForeColor = Ui.Oscuro, Dock = DockStyle.Top, Padding = new Padding(0, 0, 0, Ui.Px(6)) };
     private readonly DataGridView _tabla = new() { Dock = DockStyle.Fill };
-    private readonly Panel _pnlGrafico = new() { BackColor = Color.White, Dock = DockStyle.Bottom, Height = 135 };
+    private readonly Panel _pnlGrafico = new() { BackColor = Color.White, Dock = DockStyle.Bottom, Height = Ui.Px(145) };
 
     public FrmConsultas(ServicioConsultas consultas, ServicioProductos productos, ServicioClientes clientes, ServicioVentas ventas)
     {
@@ -40,24 +40,37 @@ internal sealed class FrmConsultas : Form
         _dtpDesde.Value = DateTime.Today.AddDays(-60);
         _dtpHasta.Value = DateTime.Today;
         _pnlGrafico.Paint += DibujarDashboard;
+        _pnlGrafico.Resize += (_, _) => _pnlGrafico.Invalidate();
 
-        var pnlSuperior = new Panel { BackColor = Color.White, Dock = DockStyle.Top, Height = 56 };
-        pnlSuperior.Controls.AddRange(
-        [
-            _cboConsulta, _txt1, _txt2, _dtpDesde, _dtpHasta,
-            Ui.Boton("Consultar", 548, 14, 95, Ui.Primario, Ejecutar, alto: 28),
-            Ui.Boton("Exportar PDF", 655, 14, 115, Ui.Oscuro, () => Exportar(esPdf: true), alto: 28),
-            Ui.Boton("Exportar Excel", 778, 14, 120, Ui.Primario, () => Exportar(esPdf: false), alto: 28)
-        ]);
+        var btnConsultar = Ui.Boton("Consultar", Ui.Oscuro, Ejecutar);
+        var btnPdf = Ui.Boton("Exportar PDF", Ui.Peligro, () => Exportar(esPdf: true));
+        var btnExcel = Ui.Boton("Exportar Excel", Ui.Primario, () => Exportar(esPdf: false));
+        foreach (var b in new[] { btnConsultar, btnPdf, btnExcel })
+        {
+            b.Anchor = AnchorStyles.None;
+            b.Margin = new Padding(0, Ui.Px(2), Ui.Px(8), Ui.Px(2));
+        }
 
-        var pnlCentro = new Panel { BackColor = Color.White, Dock = DockStyle.Fill, Padding = new Padding(10) };
+        // FlowLayoutPanel acomoda los filtros y botones sin recortar "Exportar PDF" ni "Exportar Excel".
+        var pnlSuperior = new FlowLayoutPanel
+        {
+            BackColor = Color.White,
+            Dock = DockStyle.Top,
+            AutoSize = true,
+            AutoSizeMode = AutoSizeMode.GrowAndShrink,
+            WrapContents = true,
+            Padding = new Padding(Ui.Px(10))
+        };
+        pnlSuperior.Controls.AddRange([_cboConsulta, _txt1, _txt2, _dtpDesde, _dtpHasta, btnConsultar, btnPdf, btnExcel]);
+
+        var pnlCentro = new Panel { BackColor = Color.White, Dock = DockStyle.Fill, Padding = new Padding(Ui.Px(10)) };
         pnlCentro.Controls.Add(_tabla);
         pnlCentro.Controls.Add(_lblInfo);
 
         Controls.Add(pnlCentro);
-        Controls.Add(new Panel { Dock = DockStyle.Bottom, Height = 10 });
+        Controls.Add(new Panel { Dock = DockStyle.Bottom, Height = Ui.Px(10) });
         Controls.Add(_pnlGrafico);
-        Controls.Add(new Panel { Dock = DockStyle.Top, Height = 10 });
+        Controls.Add(new Panel { Dock = DockStyle.Top, Height = Ui.Px(10) });
         Controls.Add(pnlSuperior);
 
         _cboConsulta.Items.AddRange(
@@ -203,30 +216,47 @@ internal sealed class FrmConsultas : Form
         catch (Exception ex) { Ui.Error(ex); }
     }
 
-    /// <summary>Dibuja un gráfico simple de barras horizontales con los productos más vendidos.</summary>
+    /// <summary>Dibuja un gráfico simple de barras horizontales midiendo los textos para que nunca se monten.</summary>
     private void DibujarDashboard(object? sender, PaintEventArgs e)
     {
         var g = e.Graphics;
         var est = _consultas.ObtenerEstadisticas();
-        using var fTitulo = new Font("Segoe UI", 9F, FontStyle.Bold);
+        using var fTitulo = new Font("Segoe UI", 9.5F, FontStyle.Bold);
         using var fTexto = new Font("Segoe UI", 8.5F);
         using var pincelBarra = new SolidBrush(Ui.Primario);
         using var pincelTexto = new SolidBrush(Ui.Oscuro);
 
-        g.DrawString($"Dashboard — Ventas: {est.CantidadVentas} ({Formato.Moneda(est.TotalVendido)})  |  Inventario: {Formato.Moneda(_consultas.ValorTotalInventario())}  |  Vencidos: {_consultas.MedicamentosVencidos().Count}",
-            fTitulo, pincelTexto, 12, 8);
+        var margen = Ui.Px(12);
+        var titulo = $"Dashboard — Ventas: {est.CantidadVentas} ({Formato.Moneda(est.TotalVendido)})  |  Inventario: {Formato.Moneda(_consultas.ValorTotalInventario())}  |  Vencidos: {_consultas.MedicamentosVencidos().Count}";
+        g.DrawString(titulo, fTitulo, pincelTexto, margen, Ui.Px(8));
 
         var top = _consultas.ProductosMasVendidos(4);
         if (top.Count == 0) return;
 
-        var maxUnid = Math.Max(1, top.Max(t => t.UnidadesVendidas));
-        for (var i = 0; i < top.Count; i++)
+        var filas = top.Select(t => (
+            Nombre: Formato.Recortar(t.Nombre, 28),
+            Resumen: $"{t.UnidadesVendidas} unid. ({Formato.Moneda(t.Ingresos)})",
+            t.UnidadesVendidas
+        )).ToList();
+
+        var anchoNombre = (int)Math.Ceiling(filas.Max(f => g.MeasureString(f.Nombre, fTexto).Width));
+        var anchoResumen = (int)Math.Ceiling(filas.Max(f => g.MeasureString(f.Resumen, fTexto).Width));
+        var altoLinea = (int)Math.Ceiling(g.MeasureString("Ag", fTexto).Height);
+
+        var xBarra = margen + anchoNombre + Ui.Px(16);
+        var anchoMaxBarra = Math.Max(Ui.Px(80), Math.Min(Ui.Px(340), _pnlGrafico.ClientSize.Width - xBarra - anchoResumen - Ui.Px(28)));
+        var maxUnid = Math.Max(1, filas.Max(f => f.UnidadesVendidas));
+        var yInicio = Ui.Px(14) + (int)Math.Ceiling(g.MeasureString(titulo, fTitulo).Height);
+        var pasoY = altoLinea + Ui.Px(5);
+        var altoBarra = Math.Max(Ui.Px(11), altoLinea - Ui.Px(4));
+
+        for (var i = 0; i < filas.Count; i++)
         {
-            var y = 34 + i * 23;
-            var anchoBarra = (int)(280.0 * top[i].UnidadesVendidas / maxUnid);
-            g.DrawString(Formato.Recortar(top[i].Nombre, 24), fTexto, Brushes.Black, 12, y);
-            g.FillRectangle(pincelBarra, 195, y + 2, Math.Max(6, anchoBarra), 15);
-            g.DrawString($"{top[i].UnidadesVendidas} unid. ({Formato.Moneda(top[i].Ingresos)})", fTexto, pincelTexto, 485, y);
+            var y = yInicio + i * pasoY;
+            var anchoBarra = Math.Max(Ui.Px(8), (int)(anchoMaxBarra * (double)filas[i].UnidadesVendidas / maxUnid));
+            g.DrawString(filas[i].Nombre, fTexto, Brushes.Black, margen, y);
+            g.FillRectangle(pincelBarra, xBarra, y + (altoLinea - altoBarra) / 2, anchoBarra, altoBarra);
+            g.DrawString(filas[i].Resumen, fTexto, pincelTexto, xBarra + anchoMaxBarra + Ui.Px(12), y);
         }
     }
 

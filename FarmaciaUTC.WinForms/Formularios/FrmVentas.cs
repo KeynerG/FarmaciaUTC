@@ -18,18 +18,28 @@ internal sealed class FrmVentas : Form
     private readonly ServicioClientes _clientes;
     private readonly ErrorProvider _errores = new() { BlinkStyle = ErrorBlinkStyle.NeverBlink };
 
-    private readonly ComboBox _cboCliente = new() { DropDownStyle = ComboBoxStyle.DropDownList, Location = new Point(0, 20), Size = new Size(340, 23) };
-    private readonly ComboBox _cboProducto = new() { DropDownStyle = ComboBoxStyle.DropDownList, Location = new Point(0, 66), Size = new Size(340, 23) };
-    private readonly NumericUpDown _nudCantidad = new() { Location = new Point(350, 66), Size = new Size(65, 23), Minimum = 1, Maximum = 9999, Value = 1 };
-    private readonly TextBox _txtRecetaNum = new() { Location = new Point(10, 24), Size = new Size(110, 23), PlaceholderText = "N.° Receta" };
-    private readonly TextBox _txtMedico = new() { Location = new Point(128, 24), Size = new Size(185, 23), PlaceholderText = "Nombre del médico" };
-    private readonly TextBox _txtCodMedico = new() { Location = new Point(320, 24), Size = new Size(120, 23), PlaceholderText = "Código médico" };
-    private readonly DateTimePicker _dtpReceta = new() { Format = DateTimePickerFormat.Short, Location = new Point(448, 24), Size = new Size(132, 23) };
+    private readonly ComboBox _cboCliente = new() { DropDownStyle = ComboBoxStyle.DropDownList, Dock = DockStyle.Fill, Margin = new Padding(0, 0, Ui.Px(20), Ui.Px(4)) };
+    private readonly ComboBox _cboProducto = new() { DropDownStyle = ComboBoxStyle.DropDownList, Anchor = AnchorStyles.Left | AnchorStyles.Right, Margin = new Padding(0) };
+    private readonly NumericUpDown _nudCantidad = new() { Width = Ui.Px(68), Minimum = 1, Maximum = 9999, Value = 1, Anchor = AnchorStyles.Left, Margin = new Padding(Ui.Px(8), 0, Ui.Px(8), 0) };
+    private readonly TextBox _txtRecetaNum = new() { Dock = DockStyle.Fill, PlaceholderText = "N.° Receta", Margin = new Padding(0, Ui.Px(2), Ui.Px(18), Ui.Px(2)) };
+    private readonly TextBox _txtMedico = new() { Dock = DockStyle.Fill, PlaceholderText = "Nombre del médico", Margin = new Padding(0, Ui.Px(2), Ui.Px(18), Ui.Px(2)) };
+    private readonly TextBox _txtCodMedico = new() { Dock = DockStyle.Fill, PlaceholderText = "Código médico", Margin = new Padding(0, Ui.Px(2), Ui.Px(18), Ui.Px(2)) };
+    private readonly DateTimePicker _dtpReceta = new() { Format = DateTimePickerFormat.Short, Dock = DockStyle.Fill, Margin = new Padding(0, Ui.Px(2), 0, Ui.Px(2)) };
 
     private readonly DataGridView _dgvLineas = new() { Dock = DockStyle.Fill };
-    private readonly DataGridView _dgvHistorial = new() { Dock = DockStyle.Top, Height = 190 };
-    private readonly TextBox _txtComprobante = new() { Dock = DockStyle.Fill, Multiline = true, ReadOnly = true, ScrollBars = ScrollBars.Vertical, Font = new Font("Consolas", 8.5F), BackColor = Color.FromArgb(250, 252, 253) };
-    private readonly Label _lblTotal = new() { Text = "TOTAL: ₡0,00", Font = new Font("Segoe UI", 11.5F, FontStyle.Bold), ForeColor = Ui.Primario, AutoSize = true, Location = new Point(0, 14) };
+    private readonly DataGridView _dgvHistorial = new() { Dock = DockStyle.Top, Height = Ui.Px(155) };
+    private readonly TextBox _txtComprobante = new()
+    {
+        Dock = DockStyle.Fill,
+        Multiline = true,
+        ReadOnly = true,
+        WordWrap = false,
+        ScrollBars = ScrollBars.Both,
+        BorderStyle = BorderStyle.FixedSingle,
+        Font = new Font("Consolas", 8.5F),
+        BackColor = Color.FromArgb(250, 252, 253)
+    };
+    private readonly Label _lblTotal = new() { Text = "TOTAL: ₡0,00", Font = new Font("Segoe UI", 11F, FontStyle.Bold), ForeColor = Ui.Primario, AutoSize = true, Anchor = AnchorStyles.Left };
 
     private Venta _actual = new();
 
@@ -44,47 +54,110 @@ internal sealed class FrmVentas : Form
         Ui.ConfigurarTabla(_dgvHistorial);
         _dgvHistorial.CellClick += Historial_CellClick;
 
-        var grpReceta = new GroupBox { Text = "Receta médica (obligatoria si hay productos Rx)", Location = new Point(0, 98), Size = new Size(593, 60) };
-        grpReceta.Controls.AddRange([_txtRecetaNum, _txtMedico, _txtCodMedico, _dtpReceta]);
+        // Fila de producto + cantidad + botones de agregar/quitar alineados dinámicamente.
+        var filaProd = new TableLayoutPanel { Dock = DockStyle.Fill, AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, ColumnCount = 4, Margin = new Padding(0, 0, 0, Ui.Px(6)) };
+        filaProd.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100f));
+        filaProd.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+        filaProd.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+        filaProd.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
 
-        var pnlControles = new Panel { Dock = DockStyle.Top, Height = 165 };
-        pnlControles.Controls.AddRange(
-        [
-            Ui.Etiqueta("Cliente:", 0, 2), _cboCliente,
-            Ui.Etiqueta("Producto:", 0, 48), _cboProducto,
-            Ui.Etiqueta("Cant.:", 350, 48), _nudCantidad,
-            Ui.Boton("+ Agregar", 422, 64, 90, Ui.Oscuro, AgregarLinea, alto: 27),
-            Ui.Boton("Quitar", 518, 64, 75, Ui.Gris, QuitarLinea, alto: 27),
-            grpReceta
-        ]);
+        var lblCant = Ui.Etiqueta("Cant.:");
+        lblCant.Margin = new Padding(Ui.Px(8), Ui.Px(5), 0, Ui.Px(2));
+        var btnAgregar = Ui.Boton("+ Agregar", Ui.Oscuro, AgregarLinea);
+        btnAgregar.Anchor = AnchorStyles.Left;
+        var btnQuitar = Ui.Boton("Quitar", Ui.Gris, QuitarLinea);
+        btnQuitar.Anchor = AnchorStyles.Left;
+        btnQuitar.Margin = new Padding(0);
 
-        var pnlPie = new Panel { Dock = DockStyle.Bottom, Height = 50 };
-        pnlPie.Controls.AddRange(
-        [
-            _lblTotal,
-            Ui.Boton("Emitir Factura", 250, 10, 125, Ui.Primario, () => Emitir(esFactura: true)),
-            Ui.Boton("Proforma", 382, 10, 105, Ui.Oscuro, () => Emitir(esFactura: false)),
-            Ui.Boton("Limpiar", 494, 10, 90, Ui.Gris, ReiniciarVenta)
-        ]);
+        filaProd.Controls.Add(Ui.Etiqueta("Producto:"), 0, 0);
+        filaProd.Controls.Add(lblCant, 1, 0);
+        filaProd.Controls.Add(_cboProducto, 0, 1);
+        filaProd.Controls.Add(_nudCantidad, 1, 1);
+        filaProd.Controls.Add(btnAgregar, 2, 1);
+        filaProd.Controls.Add(btnQuitar, 3, 1);
 
-        var pnlIzq = new Panel { BackColor = Color.White, Dock = DockStyle.Fill, Padding = new Padding(12) };
+        // Caja de receta médica con columnas proporcionales para evitar cortes de texto.
+        var tblReceta = new TableLayoutPanel { Dock = DockStyle.Fill, AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, ColumnCount = 4 };
+        tblReceta.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 22f));
+        tblReceta.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 34f));
+        tblReceta.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 22f));
+        tblReceta.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 22f));
+        tblReceta.Controls.Add(_txtRecetaNum, 0, 0);
+        tblReceta.Controls.Add(_txtMedico, 1, 0);
+        tblReceta.Controls.Add(_txtCodMedico, 2, 0);
+        tblReceta.Controls.Add(_dtpReceta, 3, 0);
+
+        var grpReceta = new GroupBox
+        {
+            Text = "Receta médica (obligatoria si hay productos Rx)",
+            Dock = DockStyle.Fill,
+            AutoSize = true,
+            AutoSizeMode = AutoSizeMode.GrowAndShrink,
+            Padding = new Padding(Ui.Px(8), Ui.Px(4), Ui.Px(8), Ui.Px(8)),
+            Margin = new Padding(0, Ui.Px(2), 0, 0)
+        };
+        grpReceta.Controls.Add(tblReceta);
+
+        var pnlControles = new TableLayoutPanel { Dock = DockStyle.Top, AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, ColumnCount = 1, Padding = new Padding(0, 0, 0, Ui.Px(8)) };
+        pnlControles.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100f));
+        pnlControles.Controls.Add(Ui.Etiqueta("Cliente:"), 0, 0);
+        pnlControles.Controls.Add(_cboCliente, 0, 1);
+        pnlControles.Controls.Add(filaProd, 0, 2);
+        pnlControles.Controls.Add(grpReceta, 0, 3);
+
+        var botonesPie = Ui.FilaBotones(
+            Ui.Boton("Emitir Factura", Ui.Primario, () => Emitir(esFactura: true)),
+            Ui.Boton("Proforma", Ui.Oscuro, () => Emitir(esFactura: false)),
+            Ui.Boton("Limpiar", Ui.Gris, ReiniciarVenta));
+        botonesPie.Margin = new Padding(Ui.Px(8), 0, 0, 0);
+        botonesPie.Anchor = AnchorStyles.Right;
+
+        var pnlPie = new TableLayoutPanel { Dock = DockStyle.Bottom, AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, ColumnCount = 2, Padding = new Padding(0, Ui.Px(10), 0, 0) };
+        pnlPie.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100f));
+        pnlPie.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+        pnlPie.Controls.Add(_lblTotal, 0, 0);
+        pnlPie.Controls.Add(botonesPie, 1, 0);
+
+        var pnlIzq = new Panel { BackColor = Color.White, Dock = DockStyle.Fill, Padding = new Padding(Ui.Px(12)) };
         pnlIzq.Controls.Add(_dgvLineas);
         pnlIzq.Controls.Add(pnlControles);
         pnlIzq.Controls.Add(pnlPie);
 
-        var btnAnular = new Button { Text = "Anular venta seleccionada", Dock = DockStyle.Bottom, Height = 34 };
+        // Mide el ancho exacto del recibo en Consolas para que las 53+ columnas nunca se partan ni se desplacen.
+        var anchoRecibo = TextRenderer.MeasureText(new string('=', 58), _txtComprobante.Font, Size.Empty, TextFormatFlags.NoPadding).Width;
+        var anchoDer = anchoRecibo + SystemInformation.VerticalScrollBarWidth + Ui.Px(46);
+
+        var btnAnular = new Button
+        {
+            Text = "Anular venta seleccionada",
+            Dock = DockStyle.Bottom,
+            AutoSize = true,
+            Padding = new Padding(Ui.Px(8), Ui.Px(6), Ui.Px(8), Ui.Px(6)),
+            MinimumSize = new Size(0, Ui.Px(34))
+        };
         Ui.PintarBoton(btnAnular, Ui.Peligro);
         btnAnular.Click += (_, _) => Anular();
 
-        var pnlDer = new Panel { BackColor = Color.White, Dock = DockStyle.Right, Width = 420, Padding = new Padding(12) };
+        var lblHistorial = new Label
+        {
+            Text = "Historial de Ventas (clic para ver factura)",
+            Font = new Font("Segoe UI", 9.5F, FontStyle.Bold),
+            ForeColor = Ui.Oscuro,
+            Dock = DockStyle.Top,
+            AutoSize = true,
+            Padding = new Padding(0, 0, 0, Ui.Px(6))
+        };
+
+        var pnlDer = new Panel { BackColor = Color.White, Dock = DockStyle.Right, Width = anchoDer, Padding = new Padding(Ui.Px(12)) };
         pnlDer.Controls.Add(_txtComprobante);
-        pnlDer.Controls.Add(new Panel { Dock = DockStyle.Top, Height = 8 });
+        pnlDer.Controls.Add(new Panel { Dock = DockStyle.Bottom, Height = Ui.Px(8) });
+        pnlDer.Controls.Add(new Panel { Dock = DockStyle.Top, Height = Ui.Px(8) });
         pnlDer.Controls.Add(_dgvHistorial);
-        pnlDer.Controls.Add(new Label { Text = "Historial de Ventas (clic para ver factura)", Font = new Font("Segoe UI", 9.5F, FontStyle.Bold), ForeColor = Ui.Oscuro, Dock = DockStyle.Top, Height = 24 });
+        pnlDer.Controls.Add(lblHistorial);
         pnlDer.Controls.Add(btnAnular);
 
         Controls.Add(pnlIzq);
-        Controls.Add(new Panel { Dock = DockStyle.Right, Width = 12 });
+        Controls.Add(new Panel { Dock = DockStyle.Right, Width = Ui.Px(12) });
         Controls.Add(pnlDer);
 
         CargarCombos();

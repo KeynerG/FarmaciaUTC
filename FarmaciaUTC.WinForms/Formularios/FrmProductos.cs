@@ -16,24 +16,26 @@ internal sealed class FrmProductos : Form
     private readonly DataGridView _tabla = new() { Dock = DockStyle.Fill };
     private readonly ErrorProvider _errores = new() { BlinkStyle = ErrorBlinkStyle.NeverBlink };
 
-    private readonly ComboBox _cboTipo = new() { DropDownStyle = ComboBoxStyle.DropDownList, Location = new Point(16, 56), Size = new Size(305, 23) };
-    private readonly TextBox _txtCodigo = new() { Location = new Point(16, 104), Size = new Size(140, 23), PlaceholderText = "Ej. M009" };
-    private readonly NumericUpDown _nudStock = new() { Location = new Point(176, 104), Size = new Size(145, 23), Maximum = 100000 };
-    private readonly TextBox _txtNombre = new() { Location = new Point(16, 152), Size = new Size(305, 23) };
-    private readonly NumericUpDown _nudPrecio = new() { Location = new Point(16, 200), Size = new Size(140, 23), DecimalPlaces = 2, Maximum = 10000000, Increment = 100 };
-    private readonly TextBox _txtDescripcion = new() { Location = new Point(176, 200), Size = new Size(145, 23) };
+    private static Padding MargenCampo => new(0, 0, Ui.Px(18), Ui.Px(2));
 
-    private readonly GroupBox _grpMed = new() { Text = "Medicamento", Location = new Point(16, 236), Size = new Size(315, 215) };
-    private readonly TextBox _txtPrincipio = new() { Location = new Point(12, 38), Size = new Size(275, 23) };
-    private readonly TextBox _txtConcentracion = new() { Location = new Point(12, 84), Size = new Size(130, 23), PlaceholderText = "500 mg" };
-    private readonly TextBox _txtPresentacion = new() { Location = new Point(155, 84), Size = new Size(132, 23), PlaceholderText = "Caja x 10" };
-    private readonly TextBox _txtLaboratorio = new() { Location = new Point(12, 130), Size = new Size(275, 23) };
-    private readonly ComboBox _cboCondicion = new() { DropDownStyle = ComboBoxStyle.DropDownList, Location = new Point(12, 178), Size = new Size(130, 23) };
-    private readonly DateTimePicker _dtpVencimiento = new() { Format = DateTimePickerFormat.Short, Location = new Point(155, 178), Size = new Size(132, 23) };
+    private readonly ComboBox _cboTipo = new() { DropDownStyle = ComboBoxStyle.DropDownList, Dock = DockStyle.Fill, Margin = MargenCampo };
+    private readonly TextBox _txtCodigo = new() { Dock = DockStyle.Fill, PlaceholderText = "Ej. M009", Margin = MargenCampo };
+    private readonly NumericUpDown _nudStock = new() { Dock = DockStyle.Fill, Maximum = 100000, Margin = MargenCampo };
+    private readonly TextBox _txtNombre = new() { Dock = DockStyle.Fill, Margin = MargenCampo };
+    private readonly NumericUpDown _nudPrecio = new() { Dock = DockStyle.Fill, DecimalPlaces = 2, Maximum = 10000000, Increment = 100, Margin = MargenCampo };
+    private readonly TextBox _txtDescripcion = new() { Dock = DockStyle.Fill, Margin = MargenCampo };
 
-    private readonly GroupBox _grpArt = new() { Text = "Cuidado Personal", Location = new Point(16, 236), Size = new Size(315, 125), Visible = false };
-    private readonly TextBox _txtMarca = new() { Location = new Point(12, 38), Size = new Size(275, 23) };
-    private readonly TextBox _txtCategoria = new() { Location = new Point(12, 86), Size = new Size(275, 23), PlaceholderText = "Higiene, Bebé..." };
+    private readonly GroupBox _grpMed = new() { Text = "Medicamento", Dock = DockStyle.Fill, AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, Padding = new Padding(Ui.Px(8), Ui.Px(4), Ui.Px(8), Ui.Px(8)), Margin = new Padding(0, Ui.Px(8), 0, 0) };
+    private readonly TextBox _txtPrincipio = new() { Dock = DockStyle.Fill, Margin = MargenCampo };
+    private readonly TextBox _txtConcentracion = new() { Dock = DockStyle.Fill, PlaceholderText = "500 mg", Margin = MargenCampo };
+    private readonly TextBox _txtPresentacion = new() { Dock = DockStyle.Fill, PlaceholderText = "Caja x 10", Margin = MargenCampo };
+    private readonly TextBox _txtLaboratorio = new() { Dock = DockStyle.Fill, Margin = MargenCampo };
+    private readonly ComboBox _cboCondicion = new() { DropDownStyle = ComboBoxStyle.DropDownList, Dock = DockStyle.Fill, Margin = MargenCampo };
+    private readonly DateTimePicker _dtpVencimiento = new() { Format = DateTimePickerFormat.Short, Dock = DockStyle.Fill, Margin = MargenCampo };
+
+    private readonly GroupBox _grpArt = new() { Text = "Cuidado Personal", Dock = DockStyle.Fill, AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, Padding = new Padding(Ui.Px(8), Ui.Px(4), Ui.Px(8), Ui.Px(8)), Margin = new Padding(0, Ui.Px(8), 0, 0), Visible = false };
+    private readonly TextBox _txtMarca = new() { Dock = DockStyle.Fill, Margin = MargenCampo };
+    private readonly TextBox _txtCategoria = new() { Dock = DockStyle.Fill, PlaceholderText = "Higiene, Bebé...", Margin = MargenCampo };
 
     private int? _idActual;
 
@@ -46,43 +48,85 @@ internal sealed class FrmProductos : Form
         _tabla.CellClick += Tabla_CellClick;
 
         _cboTipo.Items.AddRange(["Medicamento (IVA 2 %)", "Cuidado personal (IVA 13 %)"]);
-        _cboTipo.SelectedIndexChanged += (_, _) => { _grpMed.Visible = _cboTipo.SelectedIndex == 0; _grpArt.Visible = !_grpMed.Visible; };
+        _cboTipo.SelectedIndexChanged += (_, _) =>
+        {
+            var esMed = _cboTipo.SelectedIndex == 0;
+            _grpMed.Visible = esMed;
+            _grpArt.Visible = !esMed;
+        };
         _cboCondicion.Items.AddRange(["Libre", "Bajo receta", "Controlado"]);
 
-        _grpMed.Controls.AddRange(
-        [
-            Ui.Etiqueta("Principio activo:", 12, 20), _txtPrincipio,
-            Ui.Etiqueta("Concentración:", 12, 66), _txtConcentracion,
-            Ui.Etiqueta("Presentación:", 155, 66), _txtPresentacion,
-            Ui.Etiqueta("Laboratorio:", 12, 112), _txtLaboratorio,
-            Ui.Etiqueta("Venta:", 12, 160), _cboCondicion,
-            Ui.Etiqueta("Vencimiento:", 155, 160), _dtpVencimiento
-        ]);
-        _grpArt.Controls.AddRange([Ui.Etiqueta("Marca:", 12, 20), _txtMarca, Ui.Etiqueta("Categoría:", 12, 68), _txtCategoria]);
+        // Campos exclusivos de Medicamento ordenados en 2 columnas automáticas.
+        var tblMed = CrearTablaDosColumnas();
+        AgregarSpan(tblMed, Ui.Etiqueta("Principio activo:"), 0);
+        AgregarSpan(tblMed, _txtPrincipio, 1);
+        tblMed.Controls.Add(Ui.Etiqueta("Concentración:"), 0, 2);
+        tblMed.Controls.Add(Ui.Etiqueta("Presentación:"), 1, 2);
+        tblMed.Controls.Add(_txtConcentracion, 0, 3);
+        tblMed.Controls.Add(_txtPresentacion, 1, 3);
+        AgregarSpan(tblMed, Ui.Etiqueta("Laboratorio:"), 4);
+        AgregarSpan(tblMed, _txtLaboratorio, 5);
+        tblMed.Controls.Add(Ui.Etiqueta("Venta:"), 0, 6);
+        tblMed.Controls.Add(Ui.Etiqueta("Vencimiento:"), 1, 6);
+        tblMed.Controls.Add(_cboCondicion, 0, 7);
+        tblMed.Controls.Add(_dtpVencimiento, 1, 7);
+        _grpMed.Controls.Add(tblMed);
 
-        var btnGuardar = Ui.Boton("Guardar", 16, 468, 110, Ui.Primario, Guardar);
-        var btnEliminar = Ui.Boton("Eliminar", 134, 468, 95, Ui.Peligro, Eliminar);
-        var btnLimpiar = Ui.Boton("Nuevo", 236, 468, 85, Ui.Gris, Limpiar);
+        // Campos exclusivos de Cuidado Personal.
+        var tblArt = new TableLayoutPanel { Dock = DockStyle.Fill, AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, ColumnCount = 1 };
+        tblArt.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100f));
+        tblArt.Controls.Add(Ui.Etiqueta("Marca:"), 0, 0);
+        tblArt.Controls.Add(_txtMarca, 0, 1);
+        tblArt.Controls.Add(Ui.Etiqueta("Categoría:"), 0, 2);
+        tblArt.Controls.Add(_txtCategoria, 0, 3);
+        _grpArt.Controls.Add(tblArt);
 
-        var pnlForm = new Panel { BackColor = Color.White, Dock = DockStyle.Right, Width = 350 };
-        pnlForm.Controls.AddRange(
-        [
-            Ui.Titulo("Datos del Producto", 16, 12),
-            Ui.Etiqueta("Tipo:", 16, 38), _cboTipo,
-            Ui.Etiqueta("Código:", 16, 86), _txtCodigo,
-            Ui.Etiqueta("Stock:", 176, 86), _nudStock,
-            Ui.Etiqueta("Nombre:", 16, 134), _txtNombre,
-            Ui.Etiqueta("Precio (₡):", 16, 182), _nudPrecio,
-            Ui.Etiqueta("Descripción:", 176, 182), _txtDescripcion,
-            _grpMed, _grpArt, btnGuardar, btnEliminar, btnLimpiar
-        ]);
+        // Panel derecho con flujo vertical automático y scroll si la pantalla es pequeña.
+        var tblForm = CrearTablaDosColumnas();
+        tblForm.Dock = DockStyle.Top;
+        AgregarSpan(tblForm, Ui.Titulo("Datos del Producto"), 0);
+        AgregarSpan(tblForm, Ui.Etiqueta("Tipo:"), 1);
+        AgregarSpan(tblForm, _cboTipo, 2);
+        tblForm.Controls.Add(Ui.Etiqueta("Código:"), 0, 3);
+        tblForm.Controls.Add(Ui.Etiqueta("Stock:"), 1, 3);
+        tblForm.Controls.Add(_txtCodigo, 0, 4);
+        tblForm.Controls.Add(_nudStock, 1, 4);
+        AgregarSpan(tblForm, Ui.Etiqueta("Nombre:"), 5);
+        AgregarSpan(tblForm, _txtNombre, 6);
+        tblForm.Controls.Add(Ui.Etiqueta("Precio (₡):"), 0, 7);
+        tblForm.Controls.Add(Ui.Etiqueta("Descripción:"), 1, 7);
+        tblForm.Controls.Add(_nudPrecio, 0, 8);
+        tblForm.Controls.Add(_txtDescripcion, 1, 8);
+        AgregarSpan(tblForm, _grpMed, 9);
+        AgregarSpan(tblForm, _grpArt, 10);
+        AgregarSpan(tblForm, Ui.FilaBotones(
+            Ui.Boton("Guardar", Ui.Primario, Guardar),
+            Ui.Boton("Eliminar", Ui.Peligro, Eliminar),
+            Ui.Boton("Nuevo", Ui.Gris, Limpiar)), 11);
+
+        var pnlForm = new Panel { BackColor = Color.White, Dock = DockStyle.Right, Width = Ui.Px(365), Padding = new Padding(Ui.Px(14)), AutoScroll = true };
+        pnlForm.Controls.Add(tblForm);
 
         Controls.Add(_tabla);
-        Controls.Add(new Panel { Dock = DockStyle.Right, Width = 12 });
+        Controls.Add(new Panel { Dock = DockStyle.Right, Width = Ui.Px(12) });
         Controls.Add(pnlForm);
 
         Limpiar();
         CargarTabla();
+    }
+
+    private static TableLayoutPanel CrearTablaDosColumnas()
+    {
+        var tbl = new TableLayoutPanel { Dock = DockStyle.Fill, AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, ColumnCount = 2 };
+        tbl.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 50f));
+        tbl.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 50f));
+        return tbl;
+    }
+
+    private static void AgregarSpan(TableLayoutPanel tbl, Control control, int fila)
+    {
+        tbl.Controls.Add(control, 0, fila);
+        tbl.SetColumnSpan(control, 2);
     }
 
     private void CargarTabla()

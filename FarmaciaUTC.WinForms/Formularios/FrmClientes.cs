@@ -16,10 +16,12 @@ internal sealed class FrmClientes : Form
     private readonly DataGridView _tabla = new() { Dock = DockStyle.Fill };
     private readonly ErrorProvider _errores = new() { BlinkStyle = ErrorBlinkStyle.NeverBlink };
 
-    private readonly TextBox _txtCedula = new() { Location = new Point(16, 70), Size = new Size(280, 23), PlaceholderText = "Ej. 1-1234-0567" };
-    private readonly TextBox _txtNombre = new() { Location = new Point(16, 124), Size = new Size(280, 23) };
-    private readonly TextBox _txtTelefono = new() { Location = new Point(16, 178), Size = new Size(280, 23), PlaceholderText = "Ej. 8888-1234" };
-    private readonly TextBox _txtCorreo = new() { Location = new Point(16, 232), Size = new Size(280, 23), PlaceholderText = "cliente@correo.com" };
+    private static Padding MargenCampo => new(0, 0, Ui.Px(18), Ui.Px(6));
+
+    private readonly TextBox _txtCedula = new() { Dock = DockStyle.Fill, PlaceholderText = "Ej. 1-1234-0567", Margin = MargenCampo };
+    private readonly TextBox _txtNombre = new() { Dock = DockStyle.Fill, Margin = MargenCampo };
+    private readonly TextBox _txtTelefono = new() { Dock = DockStyle.Fill, PlaceholderText = "Ej. 8888-1234", Margin = MargenCampo };
+    private readonly TextBox _txtCorreo = new() { Dock = DockStyle.Fill, PlaceholderText = "cliente@correo.com", Margin = MargenCampo };
 
     private int? _idActual;
     private DateTime _fechaRegistro = DateTime.Today;
@@ -32,21 +34,27 @@ internal sealed class FrmClientes : Form
         Ui.ConfigurarTabla(_tabla);
         _tabla.CellClick += Tabla_CellClick;
 
-        var pnlForm = new Panel { BackColor = Color.White, Dock = DockStyle.Right, Width = 330 };
-        pnlForm.Controls.AddRange(
-        [
-            Ui.Titulo("Datos del Cliente", 16, 16),
-            Ui.Etiqueta("Cédula (9 a 12 dígitos):", 16, 52), _txtCedula,
-            Ui.Etiqueta("Nombre completo:", 16, 106), _txtNombre,
-            Ui.Etiqueta("Teléfono:", 16, 160), _txtTelefono,
-            Ui.Etiqueta("Correo electrónico:", 16, 214), _txtCorreo,
-            Ui.Boton("Guardar", 16, 282, 100, Ui.Primario, Guardar),
-            Ui.Boton("Eliminar", 122, 282, 90, Ui.Peligro, Eliminar),
-            Ui.Boton("Nuevo", 218, 282, 80, Ui.Gris, Limpiar)
-        ]);
+        var tblForm = new TableLayoutPanel { Dock = DockStyle.Top, AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, ColumnCount = 1 };
+        tblForm.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100f));
+        tblForm.Controls.Add(Ui.Titulo("Datos del Cliente"), 0, 0);
+        tblForm.Controls.Add(Ui.Etiqueta("Cédula (9 a 12 dígitos):"), 0, 1);
+        tblForm.Controls.Add(_txtCedula, 0, 2);
+        tblForm.Controls.Add(Ui.Etiqueta("Nombre completo:"), 0, 3);
+        tblForm.Controls.Add(_txtNombre, 0, 4);
+        tblForm.Controls.Add(Ui.Etiqueta("Teléfono:"), 0, 5);
+        tblForm.Controls.Add(_txtTelefono, 0, 6);
+        tblForm.Controls.Add(Ui.Etiqueta("Correo electrónico:"), 0, 7);
+        tblForm.Controls.Add(_txtCorreo, 0, 8);
+        tblForm.Controls.Add(Ui.FilaBotones(
+            Ui.Boton("Guardar", Ui.Primario, Guardar),
+            Ui.Boton("Eliminar", Ui.Peligro, Eliminar),
+            Ui.Boton("Nuevo", Ui.Gris, Limpiar)), 0, 9);
+
+        var pnlForm = new Panel { BackColor = Color.White, Dock = DockStyle.Right, Width = Ui.Px(335), Padding = new Padding(Ui.Px(14)), AutoScroll = true };
+        pnlForm.Controls.Add(tblForm);
 
         Controls.Add(_tabla);
-        Controls.Add(new Panel { Dock = DockStyle.Right, Width = 12 });
+        Controls.Add(new Panel { Dock = DockStyle.Right, Width = Ui.Px(12) });
         Controls.Add(pnlForm);
 
         CargarTabla();
