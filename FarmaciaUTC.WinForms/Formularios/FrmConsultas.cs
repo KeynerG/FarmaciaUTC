@@ -84,6 +84,7 @@ internal sealed class FrmConsultas : Form
         _cboConsulta.SelectedIndex = 0;
     }
 
+    /// <summary>Muestra solo las cajas de filtro (texto, rango o fechas) que necesita la consulta elegida.</summary>
     private void ConfigurarParametros()
     {
         var idx = _cboConsulta.SelectedIndex;
@@ -106,6 +107,7 @@ internal sealed class FrmConsultas : Form
         Ejecutar();
     }
 
+    /// <summary>Ejecuta la consulta LINQ o reporte seleccionado y actualiza la tabla y el gráfico.</summary>
     private void Ejecutar()
     {
         try
@@ -172,6 +174,7 @@ internal sealed class FrmConsultas : Form
         return filas.Select(f => new { f.Indicador, f.Valor }).ToList();
     }
 
+    /// <summary>Exporta las columnas y filas actuales de la tabla a un archivo PDF o Excel (.xlsx).</summary>
     private void Exportar(bool esPdf)
     {
         if (_tabla.Columns.Count == 0) return;
@@ -200,6 +203,7 @@ internal sealed class FrmConsultas : Form
         catch (Exception ex) { Ui.Error(ex); }
     }
 
+    /// <summary>Dibuja un gráfico simple de barras horizontales con los productos más vendidos.</summary>
     private void DibujarDashboard(object? sender, PaintEventArgs e)
     {
         var g = e.Graphics;

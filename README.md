@@ -6,9 +6,9 @@ Proyecto final del curso **Programación 5** (Ing. Pablo Cordero Vega), desarrol
 
 1. **Base de datos MySQL 8:**
    - En MySQL Workbench 8.0, abrir y ejecutar `database/farmacia.sql`.
-   - Para poblar la base con clientes, productos, recetas y ventas de demostración, ejecutar enseguida `database/datos_prueba.sql`.
+   - Opcionalmente, ejecutar `database/datos_prueba.sql` para cargar clientes, productos, recetas y ventas de ejemplo.
 2. **Contraseña local:**
-   - Editar `conexion.local.json` en la raíz del proyecto reemplazando `TU_CONTRASENA` por su clave de `root`.
+   - Abrir `conexion.local.json` en la raíz del proyecto y cambiar `TU_CONTRASENA` por su clave real de MySQL (`root`).
 3. **Ejecutar la aplicación WinForms:**
    ```bash
    dotnet run --project FarmaciaUTC.WinForms
@@ -19,14 +19,14 @@ Proyecto final del curso **Programación 5** (Ing. Pablo Cordero Vega), desarrol
    dotnet test FarmaciaUTC.slnx
    ```
 
-## Estructura de la solución (5 proyectos)
+## Estructura de la solución (5 proyectos, 32 archivos `.cs`)
 
-| Proyecto | Capa | Responsabilidad |
+| Proyecto | Capa | Archivos principales |
 |---|---|---|
-| `FarmaciaUTC.WinForms` | Presentación | Formularios (`FrmPrincipal`, `FrmProductos`, `FrmClientes`, `FrmVentas`, `FrmConsultas`), `DataGridView`, `ErrorProvider` y Dashboard gráfico |
-| `FarmaciaUTC.Negocio` | Negocio | Servicios CRUD y facturación polimórfica, 14 consultas LINQ, **DTOs + Mappers**, y exportación a **PDF y Excel (`.xlsx`)** |
-| `FarmaciaUTC.Datos` | Datos | Patrones **Repositorio**, **DAO MySQL** transaccional (`ProductoDao`, `ClienteDao`, `VentaDao`), **Factory** (`RepositorioFactory`) y `RegistroErrores` |
-| `FarmaciaUTC.Entidades` | Dominio | Clases con herencia y polimorfismo (`Producto`, `Medicamento`, `ArticuloCuidadoPersonal`, `Persona`, `Cliente`, `Venta`, `DetalleVenta`, `Receta`) y excepciones propias |
-| `FarmaciaUTC.Tests` | Testing | Pruebas unitarias y de flujo completo en MSTest |
+| `FarmaciaUTC.WinForms` (7) | Presentación | `Program`, `Ui`, `FrmPrincipal`, `FrmProductos`, `FrmClientes`, `FrmVentas`, `FrmConsultas` |
+| `FarmaciaUTC.Negocio` (8) | Negocio | `ServicioProductos`, `ServicioClientes`, `ServicioVentas`, `ServicioConsultas`, `Facturacion`, `Dtos`, `Mapeadores`, `ExportadorReportes` |
+| `FarmaciaUTC.Datos` (7) | Datos | `IRepositorio`, `RepositorioFactory`, `ConexionMySql`, `ProductoDao`, `ClienteDao`, `VentaDao`, `RegistroErrores` |
+| `FarmaciaUTC.Entidades` (6) | Dominio | `EntidadBase`, `Cliente`, `Producto`, `Venta`, `Excepciones`, `Utilidades` |
+| `FarmaciaUTC.Tests` (4) | Testing | `Escenario`, `DominioTests`, `NegocioTests`, `DaosMySqlTests` |
 
-Consulta el **Diagrama de Clases completo y la Guía paso a paso de Integración** en [docs/UML.md](docs/UML.md).
+Consulta el **Diagrama de Clases completo y la Guía de Integración** en [docs/UML.md](docs/UML.md).

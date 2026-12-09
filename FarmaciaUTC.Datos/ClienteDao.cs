@@ -1,45 +1,44 @@
-﻿using System.Data.Common;
+using System.Data.Common;
 using FarmaciaUTC.Datos.Repositorios;
 using FarmaciaUTC.Entidades;
 using MySql.Data.MySqlClient;
 
 namespace FarmaciaUTC.Datos.MySql;
 
-/// <summary>DAO de clientes en MySQL con consultas parametrizadas.</summary>
+/// <summary>DAO encargado del CRUD de clientes en la tabla <c>clientes</c> de MySQL.</summary>
 public class ClienteDao : IRepositorio<Cliente>
 {
     private const int ErrorFilaReferenciada = 1451;
     private readonly ConexionMySql _conexion;
 
-    /// <summary>Crea el DAO con la conexión indicada.</summary>
+    /// <summary>Crea el DAO recibiendo la conexión MySQL.</summary>
     public ClienteDao(ConexionMySql conexion) =>
         _conexion = conexion ?? throw new ArgumentNullException(nameof(conexion));
 
-    /// <inheritdoc />
+    /// <summary>Inserta un cliente nuevo y asigna su Id generado.</summary>
     public Cliente Agregar(Cliente entidad)
     {
         ArgumentNullException.ThrowIfNull(entidad);
         const string sql = "INSERT INTO clientes (cedula, nombre, telefono, correo, fecha_registro) VALUES (@ced, @nom, @tel, @cor, @fec)";
-        return Ejecutar("Error al registrar el cliente.", con =>
+        return _conexion.Ejecutar("Error al registrar el cliente.", con =>
         {
-            using var cmd = CrearComando(sql, con, entidad);
+            using var cmd = ConexionMySql.CrearComando(sql, con, null, Parametros(entidad));
             cmd.ExecuteNonQuery();
             entidad.Id = (int)cmd.LastInsertedId;
             return entidad;
         });
     }
 
-    /// <inheritdoc />
-    public Cliente? ObtenerPorId(int id) => Ejecutar("Error al consultar el cliente.", con =>
+    /// <summary>Busca un cliente por su Id.</summary>
+    public Cliente? ObtenerPorId(int id) => _conexion.Ejecutar("Error al consultar el cliente.", con =>
     {
-        using var cmd = new MySqlCommand("SELECT * FROM clientes WHERE id = @id", con);
-        cmd.Parameters.AddWithValue("@id", id);
+        using var cmd = ConexionMySql.CrearComando("SELECT * FROM clientes WHERE id = @id", con, null, ("@id", id));
         using var lector = cmd.ExecuteReader();
         return lector.Read() ? Mapear(lector) : null;
     });
 
-    /// <inheritdoc />
-    public IReadOnlyList<Cliente> ObtenerTodos() => Ejecutar("Error al consultar los clientes.", con =>
+    /// <summary>Devuelve todos los clientes ordenados por Id.</summary>
+    public IReadOnlyList<Cliente> ObtenerTodos() => _conexion.Ejecutar("Error al consultar los clientes.", con =>
     {
         using var cmd = new MySqlCommand("SELECT * FROM clientes ORDER BY id", con);
         using var lector = cmd.ExecuteReader();
@@ -48,59 +47,36 @@ public class ClienteDao : IRepositorio<Cliente>
         return (IReadOnlyList<Cliente>)lista;
     });
 
-    /// <inheritdoc />
+    /// <summary>Actualiza los datos de un cliente existente.</summary>
     public bool Actualizar(Cliente entidad)
     {
         ArgumentNullException.ThrowIfNull(entidad);
         const string sql = "UPDATE clientes SET cedula=@ced, nombre=@nom, telefono=@tel, correo=@cor, fecha_registro=@fec WHERE id=@id";
-        return Ejecutar("Error al actualizar el cliente.", con =>
+        return _conexion.Ejecutar("Error al actualizar el cliente.", con =>
         {
-            using var cmd = CrearComando(sql, con, entidad);
-            cmd.Parameters.AddWithValue("@id", entidad.Id);
+            using var cmd = ConexionMySql.CrearComando(sql, con, null, [.. Parametros(entidad), ("@id", entidad.Id)]);
             return cmd.ExecuteNonQuery() > 0 || ObtenerPorId(entidad.Id) is not null;
         });
     }
 
-    /// <inheritdoc />
+    /// <summary>Elimina un cliente si no tiene ventas asociadas (traduce el error FK 1451).</summary>
     public bool Eliminar(int id)
     {
         try
         {
             using var con = _conexion.Abrir();
-            using var cmd = new MySqlCommand("DELETE FROM clientes WHERE id = @id", con);
-            cmd.Parameters.AddWithValue("@id", id);
+            using var cmd = ConexionMySql.CrearComando("DELETE FROM clientes WHERE id = @id", con, null, ("@id", id));
             return cmd.ExecuteNonQuery() > 0;
         }
         catch (MySqlException ex) when (ex.Number == ErrorFilaReferenciada)
         {
             throw new InvalidOperationException("No se puede eliminar el cliente porque tiene ventas registradas.", ex);
         }
-        catch (MySqlException ex)
-        {
-            throw new DatosException("Error al eliminar el cliente.", ex);
-        }
+        catch (MySqlException ex) { throw new DatosException("Error al eliminar el cliente.", ex); }
     }
 
-    private T Ejecutar<T>(string errorMsg, Func<MySqlConnection, T> accion)
-    {
-        try
-        {
-            using var con = _conexion.Abrir();
-            return accion(con);
-        }
-        catch (MySqlException ex) { throw new DatosException(errorMsg, ex); }
-    }
-
-    private static MySqlCommand CrearComando(string sql, MySqlConnection con, Cliente c)
-    {
-        var cmd = new MySqlCommand(sql, con);
-        cmd.Parameters.AddWithValue("@ced", c.Cedula);
-        cmd.Parameters.AddWithValue("@nom", c.Nombre);
-        cmd.Parameters.AddWithValue("@tel", c.Telefono);
-        cmd.Parameters.AddWithValue("@cor", c.Correo);
-        cmd.Parameters.AddWithValue("@fec", c.FechaRegistro.Date);
-        return cmd;
-    }
+    private static (string, object?)[] Parametros(Cliente c) =>
+        [("@ced", c.Cedula), ("@nom", c.Nombre), ("@tel", c.Telefono), ("@cor", c.Correo), ("@fec", c.FechaRegistro.Date)];
 
     private static Cliente Mapear(DbDataReader f) => new()
     {

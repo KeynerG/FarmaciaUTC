@@ -97,6 +97,7 @@ internal sealed class FrmVentas : Form
         _cboProducto.DataSource = _productos.Listar().ToList();
     }
 
+    /// <summary>Agrega el producto elegido y su cantidad al carrito de la venta actual.</summary>
     private void AgregarLinea()
     {
         if (_cboProducto.SelectedItem is not Producto prod) return;
@@ -104,6 +105,7 @@ internal sealed class FrmVentas : Form
         catch (Exception ex) { Ui.Error(ex); }
     }
 
+    /// <summary>Quita del carrito la fila que el usuario tenga seleccionada en la tabla.</summary>
     private void QuitarLinea()
     {
         if (_dgvLineas.CurrentRow is null) return;
@@ -121,7 +123,11 @@ internal sealed class FrmVentas : Form
         _actual.NombreCliente = cliente.Nombre;
         _actual.Fecha = DateTime.Now;
 
-        if (_actual.RequiereReceta() || !string.IsNullOrWhiteSpace(_txtRecetaNum.Text))
+        var hayDatosReceta = !string.IsNullOrWhiteSpace(_txtRecetaNum.Text)
+                          || !string.IsNullOrWhiteSpace(_txtMedico.Text)
+                          || !string.IsNullOrWhiteSpace(_txtCodMedico.Text);
+
+        if (_actual.RequiereReceta() || hayDatosReceta)
         {
             if (string.IsNullOrWhiteSpace(_txtRecetaNum.Text)) _errores.SetError(_txtRecetaNum, "Obligatorio");
             if (string.IsNullOrWhiteSpace(_txtMedico.Text)) _errores.SetError(_txtMedico, "Obligatorio");
@@ -158,6 +164,7 @@ internal sealed class FrmVentas : Form
             _txtComprobante.Text = new Factura(venta) { Numero = venta.NumeroComprobante }.Imprimir();
     }
 
+    /// <summary>Anula la venta elegida en el historial y devuelve el stock a MySQL.</summary>
     private void Anular()
     {
         if (_dgvHistorial.CurrentRow is null) return;

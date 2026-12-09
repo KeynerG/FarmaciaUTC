@@ -5,7 +5,9 @@ using MySql.Data.MySqlClient;
 
 namespace FarmaciaUTC.Datos.MySql;
 
-/// <summary>DAO de productos en MySQL con consultas parametrizadas.</summary>
+/// <summary>
+/// DAO encargado del CRUD de productos (medicamentos y cuidado personal) en la tabla <c>productos</c>.
+/// </summary>
 public class ProductoDao : IRepositorioProductos
 {
     private const string TipoMedicamento = "MEDICAMENTO";
@@ -13,53 +15,50 @@ public class ProductoDao : IRepositorioProductos
     private const int ErrorFilaReferenciada = 1451;
     private readonly ConexionMySql _conexion;
 
-    /// <summary>Crea el DAO con la conexión indicada.</summary>
+    /// <summary>Crea el DAO recibiendo la conexión MySQL.</summary>
     public ProductoDao(ConexionMySql conexion) =>
         _conexion = conexion ?? throw new ArgumentNullException(nameof(conexion));
 
-    /// <inheritdoc />
+    /// <summary>Inserta un producto nuevo (medicamento o artículo) y asigna su Id generado.</summary>
     public Producto Agregar(Producto entidad)
     {
         ArgumentNullException.ThrowIfNull(entidad);
         const string sql = """
             INSERT INTO productos (tipo, codigo, nombre, descripcion, precio, stock,
                 principio_activo, concentracion, presentacion, laboratorio, condicion_venta, fecha_vencimiento, marca, categoria)
-            VALUES (@tipo, @codigo, @nombre, @descripcion, @precio, @stock,
-                @principioActivo, @concentracion, @presentacion, @laboratorio, @condicionVenta, @fechaVencimiento, @marca, @categoria)
+            VALUES (@tipo, @cod, @nom, @desc, @pre, @stock, @pa, @conc, @pres, @lab, @cond, @venc, @marca, @cat)
             """;
-        return Ejecutar("Error al registrar el producto en la base de datos.", con =>
+        return _conexion.Ejecutar("Error al registrar el producto.", con =>
         {
-            using var cmd = CrearComando(sql, con, entidad);
+            using var cmd = ConexionMySql.CrearComando(sql, con, null, Parametros(entidad));
             cmd.ExecuteNonQuery();
             entidad.Id = (int)cmd.LastInsertedId;
             return entidad;
         });
     }
 
-    /// <inheritdoc />
-    public Producto? ObtenerPorId(int id) => Ejecutar("Error al consultar el producto.", con =>
+    /// <summary>Busca un producto por su Id.</summary>
+    public Producto? ObtenerPorId(int id) => _conexion.Ejecutar("Error al consultar el producto.", con =>
     {
-        using var cmd = new MySqlCommand("SELECT * FROM productos WHERE id = @id", con);
-        cmd.Parameters.AddWithValue("@id", id);
+        using var cmd = ConexionMySql.CrearComando("SELECT * FROM productos WHERE id = @id", con, null, ("@id", id));
         using var lector = cmd.ExecuteReader();
         return lector.Read() ? Mapear(lector) : null;
     });
 
-    /// <inheritdoc />
+    /// <summary>Busca un producto por su código único.</summary>
     public Producto? ObtenerPorCodigo(string codigo)
     {
         if (string.IsNullOrWhiteSpace(codigo)) return null;
-        return Ejecutar("Error al consultar el producto.", con =>
+        return _conexion.Ejecutar("Error al consultar el producto.", con =>
         {
-            using var cmd = new MySqlCommand("SELECT * FROM productos WHERE codigo = @codigo", con);
-            cmd.Parameters.AddWithValue("@codigo", codigo.Trim());
+            using var cmd = ConexionMySql.CrearComando("SELECT * FROM productos WHERE codigo = @cod", con, null, ("@cod", codigo.Trim()));
             using var lector = cmd.ExecuteReader();
             return lector.Read() ? Mapear(lector) : null;
         });
     }
 
-    /// <inheritdoc />
-    public IReadOnlyList<Producto> ObtenerTodos() => Ejecutar("Error al consultar los productos.", con =>
+    /// <summary>Devuelve todos los productos ordenados por Id.</summary>
+    public IReadOnlyList<Producto> ObtenerTodos() => _conexion.Ejecutar("Error al consultar los productos.", con =>
     {
         using var cmd = new MySqlCommand("SELECT * FROM productos ORDER BY id", con);
         using var lector = cmd.ExecuteReader();
@@ -68,75 +67,50 @@ public class ProductoDao : IRepositorioProductos
         return (IReadOnlyList<Producto>)lista;
     });
 
-    /// <inheritdoc />
+    /// <summary>Actualiza los datos de un producto existente.</summary>
     public bool Actualizar(Producto entidad)
     {
         ArgumentNullException.ThrowIfNull(entidad);
         const string sql = """
-            UPDATE productos SET tipo=@tipo, codigo=@codigo, nombre=@nombre, descripcion=@descripcion,
-                precio=@precio, stock=@stock, principio_activo=@principioActivo, concentracion=@concentracion,
-                presentacion=@presentacion, laboratorio=@laboratorio, condicion_venta=@condicionVenta,
-                fecha_vencimiento=@fechaVencimiento, marca=@marca, categoria=@categoria
-            WHERE id=@id
+            UPDATE productos SET tipo=@tipo, codigo=@cod, nombre=@nom, descripcion=@desc, precio=@pre, stock=@stock,
+                principio_activo=@pa, concentracion=@conc, presentacion=@pres, laboratorio=@lab,
+                condicion_venta=@cond, fecha_vencimiento=@venc, marca=@marca, categoria=@cat WHERE id=@id
             """;
-        return Ejecutar("Error al actualizar el producto.", con =>
+        return _conexion.Ejecutar("Error al actualizar el producto.", con =>
         {
-            using var cmd = CrearComando(sql, con, entidad);
-            cmd.Parameters.AddWithValue("@id", entidad.Id);
+            using var cmd = ConexionMySql.CrearComando(sql, con, null, [.. Parametros(entidad), ("@id", entidad.Id)]);
             return cmd.ExecuteNonQuery() > 0 || ObtenerPorId(entidad.Id) is not null;
         });
     }
 
-    /// <inheritdoc />
+    /// <summary>Elimina un producto si no aparece en ventas registradas (traduce error FK 1451).</summary>
     public bool Eliminar(int id)
     {
         try
         {
             using var con = _conexion.Abrir();
-            using var cmd = new MySqlCommand("DELETE FROM productos WHERE id = @id", con);
-            cmd.Parameters.AddWithValue("@id", id);
+            using var cmd = ConexionMySql.CrearComando("DELETE FROM productos WHERE id = @id", con, null, ("@id", id));
             return cmd.ExecuteNonQuery() > 0;
         }
         catch (MySqlException ex) when (ex.Number == ErrorFilaReferenciada)
         {
             throw new InvalidOperationException("No se puede eliminar el producto porque tiene ventas registradas.", ex);
         }
-        catch (MySqlException ex)
-        {
-            throw new DatosException("Error al eliminar el producto.", ex);
-        }
+        catch (MySqlException ex) { throw new DatosException("Error al eliminar el producto.", ex); }
     }
 
-    private T Ejecutar<T>(string errorMsg, Func<MySqlConnection, T> accion)
-    {
-        try
-        {
-            using var con = _conexion.Abrir();
-            return accion(con);
-        }
-        catch (MySqlException ex) { throw new DatosException(errorMsg, ex); }
-    }
-
-    private static MySqlCommand CrearComando(string sql, MySqlConnection con, Producto p)
+    private static (string, object?)[] Parametros(Producto p)
     {
         var med = p as Medicamento;
         var art = p as ArticuloCuidadoPersonal;
-        var cmd = new MySqlCommand(sql, con);
-        cmd.Parameters.AddWithValue("@tipo", med is not null ? TipoMedicamento : TipoArticulo);
-        cmd.Parameters.AddWithValue("@codigo", p.Codigo);
-        cmd.Parameters.AddWithValue("@nombre", p.Nombre);
-        cmd.Parameters.AddWithValue("@descripcion", p.Descripcion);
-        cmd.Parameters.AddWithValue("@precio", p.Precio);
-        cmd.Parameters.AddWithValue("@stock", p.Stock);
-        cmd.Parameters.AddWithValue("@principioActivo", med?.PrincipioActivo);
-        cmd.Parameters.AddWithValue("@concentracion", med?.Concentracion);
-        cmd.Parameters.AddWithValue("@presentacion", med?.Presentacion);
-        cmd.Parameters.AddWithValue("@laboratorio", med?.Laboratorio);
-        cmd.Parameters.AddWithValue("@condicionVenta", med is null ? null : (int)med.Condicion);
-        cmd.Parameters.AddWithValue("@fechaVencimiento", med?.FechaVencimiento.Date);
-        cmd.Parameters.AddWithValue("@marca", art?.Marca);
-        cmd.Parameters.AddWithValue("@categoria", art?.Categoria);
-        return cmd;
+        return
+        [
+            ("@tipo", med is not null ? TipoMedicamento : TipoArticulo),
+            ("@cod", p.Codigo), ("@nom", p.Nombre), ("@desc", p.Descripcion), ("@pre", p.Precio), ("@stock", p.Stock),
+            ("@pa", med?.PrincipioActivo), ("@conc", med?.Concentracion), ("@pres", med?.Presentacion),
+            ("@lab", med?.Laboratorio), ("@cond", med is null ? null : (int)med.Condicion), ("@venc", med?.FechaVencimiento.Date),
+            ("@marca", art?.Marca), ("@cat", art?.Categoria)
+        ];
     }
 
     private static Producto Mapear(DbDataReader f)
@@ -154,7 +128,7 @@ public class ProductoDao : IRepositorioProductos
                 FechaVencimiento = f.GetDateTime(f.GetOrdinal("fecha_vencimiento"))
             },
             TipoArticulo => new ArticuloCuidadoPersonal { Marca = Texto(f, "marca"), Categoria = Texto(f, "categoria") },
-            _ => throw new InvalidOperationException($"Tipo desconocido: '{tipo}'.")
+            _ => throw new InvalidOperationException($"Tipo de producto desconocido: '{tipo}'.")
         };
 
         p.Id = f.GetInt32(f.GetOrdinal("id"));
