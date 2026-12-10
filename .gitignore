@@ -22,3 +22,6 @@ Thumbs.db
 
 # Configuración local: contiene la contraseña de MySQL de cada persona
 conexion.local.json
+
+# Notas locales de estudio / UML
+UML.md

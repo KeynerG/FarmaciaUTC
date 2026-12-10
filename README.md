@@ -36,7 +36,3 @@ Proyecto final del curso **Programación 5** (Ing. Pablo Cordero Vega), desarrol
 | `FarmaciaUTC.Datos` (7) | Datos | `IRepositorio`, `RepositorioFactory`, `ConexionMySql`, `ProductoDao`, `ClienteDao`, `VentaDao`, `RegistroErrores` |
 | `FarmaciaUTC.Entidades` (6) | Dominio | `EntidadBase`, `Cliente`, `Producto`, `Venta`, `Excepciones`, `Utilidades` |
 | `FarmaciaUTC.Tests` (2) | Testing | `Escenario`, `SistemaTests` (15 pruebas de caja negra en MSTest) |
-
-## Documentación y Diagramas UML
-
-Consulta los diagramas completos de clases, capas, entidad–relación, flujos de secuencia y la guía de arquitectura en [docs/UML.md](docs/UML.md).
