@@ -8,7 +8,7 @@ namespace FarmaciaUTC.WinForms.Formularios;
 
 /// <summary>
 /// Pantalla de facturación: arma el carrito de productos, pide receta médica cuando aplica,
-/// emite Factura o Proforma, muestra el recibo impreso y permite anular ventas anteriores.
+/// emite Factura o Proforma, muestra el comprobante y despliega el historial solo bajo demanda.
 /// </summary>
 [DesignerCategory("Code")]
 internal sealed class FrmVentas : Form
@@ -27,7 +27,9 @@ internal sealed class FrmVentas : Form
     private readonly DateTimePicker _dtpReceta = new() { Format = DateTimePickerFormat.Short, Dock = DockStyle.Fill, Margin = new Padding(0, Ui.Px(2), 0, Ui.Px(2)) };
 
     private readonly DataGridView _dgvLineas = new() { Dock = DockStyle.Fill };
-    private readonly DataGridView _dgvHistorial = new() { Dock = DockStyle.Top, Height = Ui.Px(155) };
+    private readonly DataGridView _dgvHistorial = new() { Dock = DockStyle.Fill };
+    private readonly Panel _pnlHistorial = new() { Dock = DockStyle.Bottom, Height = Ui.Px(215), Padding = new Padding(0, Ui.Px(10), 0, 0), Visible = false };
+    private readonly Button _btnHistorial;
     private readonly TextBox _txtComprobante = new()
     {
         Dock = DockStyle.Fill,
@@ -105,10 +107,36 @@ internal sealed class FrmVentas : Form
         pnlControles.Controls.Add(filaProd, 0, 2);
         pnlControles.Controls.Add(grpReceta, 0, 3);
 
+        // Panel desplegable del historial (oculto hasta que se pulse "Ver historial").
+        var lblHistorial = new Label
+        {
+            Text = "Historial de Ventas (clic para ver factura)",
+            Font = new Font("Segoe UI", 9.5F, FontStyle.Bold),
+            ForeColor = Ui.Oscuro,
+            AutoSize = true,
+            Anchor = AnchorStyles.Left
+        };
+        var btnAnular = Ui.Boton("Anular venta seleccionada", Ui.Peligro, Anular);
+        btnAnular.Margin = new Padding(Ui.Px(8), 0, 0, 0);
+        btnAnular.Anchor = AnchorStyles.Right;
+
+        var barraHistorial = new TableLayoutPanel { Dock = DockStyle.Top, AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, ColumnCount = 2, Padding = new Padding(0, 0, 0, Ui.Px(6)) };
+        barraHistorial.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100f));
+        barraHistorial.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+        barraHistorial.Controls.Add(lblHistorial, 0, 0);
+        barraHistorial.Controls.Add(btnAnular, 1, 0);
+
+        _pnlHistorial.Controls.Add(_dgvHistorial);
+        _pnlHistorial.Controls.Add(barraHistorial);
+
+        _btnHistorial = Ui.Boton("Ver historial", Color.FromArgb(41, 98, 125), AlternarHistorial);
+        _btnHistorial.Margin = new Padding(0);
+
         var botonesPie = Ui.FilaBotones(
             Ui.Boton("Emitir Factura", Ui.Primario, () => Emitir(esFactura: true)),
             Ui.Boton("Proforma", Ui.Oscuro, () => Emitir(esFactura: false)),
-            Ui.Boton("Limpiar", Ui.Gris, ReiniciarVenta));
+            Ui.Boton("Limpiar", Ui.Gris, ReiniciarVenta),
+            _btnHistorial);
         botonesPie.Margin = new Padding(Ui.Px(8), 0, 0, 0);
         botonesPie.Anchor = AnchorStyles.Right;
 
@@ -120,6 +148,7 @@ internal sealed class FrmVentas : Form
 
         var pnlIzq = new Panel { BackColor = Color.White, Dock = DockStyle.Fill, Padding = new Padding(Ui.Px(12)) };
         pnlIzq.Controls.Add(_dgvLineas);
+        pnlIzq.Controls.Add(_pnlHistorial);
         pnlIzq.Controls.Add(pnlControles);
         pnlIzq.Controls.Add(pnlPie);
 
@@ -127,20 +156,9 @@ internal sealed class FrmVentas : Form
         var anchoRecibo = TextRenderer.MeasureText(new string('=', 58), _txtComprobante.Font, Size.Empty, TextFormatFlags.NoPadding).Width;
         var anchoDer = anchoRecibo + SystemInformation.VerticalScrollBarWidth + Ui.Px(46);
 
-        var btnAnular = new Button
+        var lblComprobante = new Label
         {
-            Text = "Anular venta seleccionada",
-            Dock = DockStyle.Bottom,
-            AutoSize = true,
-            Padding = new Padding(Ui.Px(8), Ui.Px(6), Ui.Px(8), Ui.Px(6)),
-            MinimumSize = new Size(0, Ui.Px(34))
-        };
-        Ui.PintarBoton(btnAnular, Ui.Peligro);
-        btnAnular.Click += (_, _) => Anular();
-
-        var lblHistorial = new Label
-        {
-            Text = "Historial de Ventas (clic para ver factura)",
+            Text = "Comprobante / Factura",
             Font = new Font("Segoe UI", 9.5F, FontStyle.Bold),
             ForeColor = Ui.Oscuro,
             Dock = DockStyle.Top,
@@ -150,24 +168,28 @@ internal sealed class FrmVentas : Form
 
         var pnlDer = new Panel { BackColor = Color.White, Dock = DockStyle.Right, Width = anchoDer, Padding = new Padding(Ui.Px(12)) };
         pnlDer.Controls.Add(_txtComprobante);
-        pnlDer.Controls.Add(new Panel { Dock = DockStyle.Bottom, Height = Ui.Px(8) });
-        pnlDer.Controls.Add(new Panel { Dock = DockStyle.Top, Height = Ui.Px(8) });
-        pnlDer.Controls.Add(_dgvHistorial);
-        pnlDer.Controls.Add(lblHistorial);
-        pnlDer.Controls.Add(btnAnular);
+        pnlDer.Controls.Add(lblComprobante);
 
         Controls.Add(pnlIzq);
         Controls.Add(new Panel { Dock = DockStyle.Right, Width = Ui.Px(12) });
         Controls.Add(pnlDer);
 
         CargarCombos();
-        CargarHistorial();
     }
 
     private void CargarCombos()
     {
         _cboCliente.DataSource = _clientes.Listar().ToList();
         _cboProducto.DataSource = _productos.Listar().ToList();
+    }
+
+    /// <summary>Muestra u oculta el panel de historial de ventas en la parte inferior de la pantalla.</summary>
+    private void AlternarHistorial()
+    {
+        _pnlHistorial.Visible = !_pnlHistorial.Visible;
+        _btnHistorial.Text = _pnlHistorial.Visible ? "Ocultar historial" : "Ver historial";
+        if (_pnlHistorial.Visible)
+            CargarHistorial();
     }
 
     /// <summary>Agrega el producto elegido y su cantidad al carrito de la venta actual.</summary>
@@ -222,7 +244,7 @@ internal sealed class FrmVentas : Form
             _ventas.Emitir(comp);
             _txtComprobante.Text = comp.Imprimir();
             CargarCombos();
-            CargarHistorial();
+            if (_pnlHistorial.Visible) CargarHistorial();
             ReiniciarVenta();
             Ui.Info($"{comp.Titulo} {comp.Numero} emitida correctamente.");
         }
@@ -237,7 +259,7 @@ internal sealed class FrmVentas : Form
             _txtComprobante.Text = new Factura(venta) { Numero = venta.NumeroComprobante }.Imprimir();
     }
 
-    /// <summary>Anula la venta elegida en el historial y devuelve el stock a MySQL.</summary>
+    /// <summary>Anula la venta elegida en el historial y devuelve el stock al producto existente.</summary>
     private void Anular()
     {
         if (_dgvHistorial.CurrentRow is null) return;

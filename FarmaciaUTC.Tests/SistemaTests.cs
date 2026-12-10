@@ -165,20 +165,44 @@ public class SistemaTests
     }
 
     [TestMethod]
-    public void Ventas_AnularFactura_DevuelveElStockAlInventario()
+    public void Ventas_VenderTodoElStockDejaCeroYAlAnularDevuelveAlMismoProducto()
     {
         var sistema = new Escenario();
         var cliente = sistema.Clientes.Agregar(Escenario.NuevoCliente());
-        var med = sistema.Productos.Agregar(Escenario.NuevoMedicamento("M01", stock: 10));
+        var med = sistema.Productos.Agregar(Escenario.NuevoMedicamento("M01", stock: 4));
 
         var venta = new Venta(cliente);
         venta.AgregarProducto(med, 4);
         sistema.Ventas.Emitir(new Factura(venta));
 
+        // El producto sigue existiendo con stock 0 (no se elimina).
+        var agotado = sistema.Productos.ObtenerPorCodigo("M01");
+        Assert.IsNotNull(agotado);
+        Assert.AreEqual(0, agotado.Stock);
+
+        // Al anular la factura, el stock vuelve a sumarse al mismo producto.
         sistema.Ventas.Anular(venta.Id);
 
-        Assert.AreEqual(10, med.Stock);
+        Assert.AreEqual(4, sistema.Productos.ObtenerPorCodigo("M01")!.Stock);
         Assert.AreEqual(0, sistema.Ventas.Listar().Count);
+    }
+
+    [TestMethod]
+    public void Ventas_AnularSinProductoExistente_NoPermiteAnular()
+    {
+        var sistema = new Escenario();
+        var cliente = sistema.Clientes.Agregar(Escenario.NuevoCliente());
+        var med = sistema.Productos.Agregar(Escenario.NuevoMedicamento("M01", stock: 5));
+
+        var venta = new Venta(cliente);
+        venta.AgregarProducto(med, 2);
+        sistema.Ventas.Emitir(new Factura(venta));
+
+        // Simula que el producto ya no existe en el catálogo.
+        sistema.Productos.Eliminar(med.Id);
+
+        Assert.ThrowsException<InvalidOperationException>(() => sistema.Ventas.Anular(venta.Id));
+        Assert.AreEqual(1, sistema.Ventas.Listar().Count);
     }
 
     // --- CONSULTAS LINQ Y REPORTES ---

@@ -49,7 +49,7 @@ public class VentaDao : IRepositorio<Venta>
         return venta;
     }
 
-    /// <summary>Devuelve el stock a los productos y elimina la venta en una sola transacción.</summary>
+    /// <summary>Devuelve el stock a los productos existentes y elimina la venta en una sola transacción.</summary>
     public bool AnularConStock(int ventaId)
     {
         var venta = ObtenerPorId(ventaId);
@@ -61,7 +61,8 @@ public class VentaDao : IRepositorio<Venta>
             foreach (var d in venta.Detalles)
             {
                 using var cmd = ConexionMySql.CrearComando("UPDATE productos SET stock = stock + @c WHERE id = @id", con, tx, ("@c", d.Cantidad), ("@id", d.ProductoId));
-                cmd.ExecuteNonQuery();
+                if (cmd.ExecuteNonQuery() == 0)
+                    throw new InvalidOperationException($"No se puede anular la venta porque el producto '{d.NombreProducto}' (ID {d.ProductoId}) ya no existe.");
             }
             eliminada = EliminarEnTransaccion(ventaId, con, tx);
         });

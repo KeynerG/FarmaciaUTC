@@ -88,7 +88,7 @@ public class ServicioVentas
         return comprobante;
     }
 
-    /// <summary>Anula (elimina) una venta y devuelve las unidades al inventario.</summary>
+    /// <summary>Anula (elimina) una venta y devuelve las unidades a los productos existentes.</summary>
     public void Anular(int ventaId)
     {
         if (_ventas is VentaDao ventaDao)
@@ -101,13 +101,19 @@ public class ServicioVentas
         var venta = _ventas.ObtenerPorId(ventaId)
             ?? throw new InvalidOperationException($"No existe la venta con ID {ventaId}.");
 
+        // Primero comprueba que todos los productos sigan existiendo antes de tocar stock o borrar la venta.
+        var productos = new List<(Producto Producto, int Cantidad)>();
         foreach (var detalle in venta.Detalles)
         {
-            var producto = _productos.ObtenerPorId(detalle.ProductoId);
-            if (producto is null)
-                continue;
+            var producto = _productos.ObtenerPorId(detalle.ProductoId)
+                ?? throw new InvalidOperationException(
+                    $"No se puede anular la venta porque el producto '{detalle.NombreProducto}' (ID {detalle.ProductoId}) ya no existe.");
+            productos.Add((producto, detalle.Cantidad));
+        }
 
-            producto.AumentarStock(detalle.Cantidad);
+        foreach (var (producto, cantidad) in productos)
+        {
+            producto.AumentarStock(cantidad);
             _productos.Actualizar(producto);
         }
 
